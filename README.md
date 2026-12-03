@@ -47,6 +47,7 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Python | 3.14.10 | Lenguaje de programación |
 | Tkinter | Incluido con Python | Desarrollo de la interfaz gráfica |
 | mysql-connector-python | 26.10.0 | Conexión entre Python y MariaDB |
+| tkcalendar | 1.6 o superior | Calendario para elegir las fechas |
 
 > **Nota:** Las versiones de XAMPP y sus componentes corresponden al paquete de referencia XAMPP 8.5.12. Si se utiliza otra versión, las versiones de PHP, MariaDB y phpMyAdmin pueden variar.
 
@@ -62,7 +63,7 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Administrador de base de datos | phpMyAdmin |
 | Base de datos | MariaDB proporcionada por XAMPP |
 | Extensión de Python | Python de Microsoft para Visual Studio Code |
-| Dependencias | mysql-connector-python, tkcalendar (calendario) y reportlab (reportes PDF) |
+| Dependencia | mysql-connector-python |
 
 ## 1.3. Tecnologías utilizadas
 
@@ -88,12 +89,12 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Motor de base de datos | MariaDB |
 | Entorno de ejecución | XAMPP |
 | Administrador | phpMyAdmin |
-| Número de tablas | 24: 17 del inventario y 7 de la parte contable (más la vista V_Mascota) |
+| Número de tablas | 17 (más la vista V_Mascota) |
 | Código en cada tabla | Todas las tablas tienen la columna `codigo` (por ejemplo PRD-0001, MAS-0001), que el sistema genera automáticamente |
 
 ## 2.2. Tablas del sistema
 
-La base de datos está compuesta por las siguientes 24 tablas (17 del inventario y 7 de la parte contable):
+La base de datos está compuesta por las siguientes 17 tablas:
 
 | N.º | Nombre de la tabla | Función general |
 |---|---|---|
@@ -114,15 +115,6 @@ La base de datos está compuesta por las siguientes 24 tablas (17 del inventario
 | 15 | Cuidados_Especiales | Registra los programas de atención especial. |
 | 16 | Mascota_Cuidado | Relaciona las mascotas con los cuidados especiales en los que están inscritas. |
 | 17 | Beneficiario | Registra lo que recibe cada mascota (categoría, fecha, unidad y cantidad). |
-| 18 | Parametro | Valores del plan contable: capacidad (15 perros, 20 gatos), ingresos esperados y gastos fijos del mes. |
-| 19 | Costo_Especie | Costo de cuidar un animal durante un día: alimento (gramos × precio del kg), veterinaria e higiene. |
-| 20 | Activo | Inversión inicial (equipamiento del albergue): Bs 19.685 según el plan. |
-| 21 | Accesorio | Accesorios para la venta: costo, precio de venta (costo + margen), stock y venta mensual del plan. |
-| 22 | Venta_Accesorio | Ventas de accesorios con el precio y el costo de ese momento. |
-| 23 | Ingreso | Donaciones en efectivo, eventos, cuotas de adopción y otros ingresos. |
-| 24 | Gasto | Alquiler, luz/agua/gas, internet, publicidad, veterinario externo, material de escritorio. |
-
-Las 7 tablas contables están en `Base_de_Datos/plan_contable.sql` y se cargan con los datos del documento «La parte contable del Plan de Negocios» (inversión, accesorios, parámetros y gastos fijos).
 
 ## 2.3. Cambios respecto a la versión anterior
 
@@ -153,225 +145,135 @@ La base de datos se administra mediante phpMyAdmin, incluido en XAMPP.
 
 ---
 
-# 3. INSTALACIÓN PASO A PASO – WINDOWS + XAMPP
+# 3. INSTALACIÓN PASO A PASO (PARA REVISAR Y PROBAR EL SISTEMA)
 
-La siguiente guía describe el procedimiento para preparar el entorno, crear la base de datos y ejecutar el sistema.
+Esta guía es para una persona externa al equipo (docente, evaluador o revisor) que quiere instalar el programa en su computadora y probarlo. La base de datos del albergue ya está creada y funcionando en el servidor del proyecto, así que **no hace falta instalar XAMPP, MySQL ni phpMyAdmin**: el programa se conecta a esa base por internet.
 
-## 3.1. Instalación de las herramientas
-
-| Paso | Herramienta | Procedimiento |
+| Paso | Qué se hace | Tiempo aproximado |
 |---|---|---|
-| 1 | Visual Studio Code | Descargar e instalar Visual Studio Code desde su página oficial. |
-| 2 | Extensión Python | Abrir la sección de extensiones e instalar Python de Microsoft. |
-| 3 | Python | Descargar Python para Windows, ejecutar el instalador y marcar la opción **Add Python to PATH**. |
-| 4 | XAMPP | Descargar XAMPP para Windows e instalar los componentes Apache, MySQL y PHP. |
-| 5 | Ubicación | Se recomienda instalar XAMPP en `C:\xampp`. |
+| 3.1 | Instalar Python | 5 minutos |
+| 3.2 | Descargar el proyecto | 2 minutos |
+| 3.3 | Instalar las dependencias | 2 minutos |
+| 3.4 | Pedir los datos de acceso | Según la respuesta del equipo |
+| 3.5 | Configurar la conexión | 2 minutos |
+| 3.6 | Ejecutar el sistema e iniciar sesión | 1 minuto |
+| 3.7 | Probar el sistema | Libre |
 
-## 3.2. Verificar la instalación de Python
+## 3.1. Instalar Python
 
-Abrir una terminal de Windows o la terminal integrada de Visual Studio Code y ejecutar:
-
-Verificar la versión de Python:
+1. Descargar Python para Windows desde https://www.python.org/downloads/
+2. Ejecutar el instalador y **marcar la casilla «Add Python to PATH»** antes de presionar **Install Now**.
+3. Abrir una terminal (tecla Windows, escribir `cmd` y presionar Enter) y comprobar:
 
 ```
 py --version
 ```
 
-Verificar Tkinter:
+Debe mostrar la versión de Python (por ejemplo `Python 3.14.10`).
 
 ```
 py -m tkinter
 ```
 
-Si aparece una ventana de prueba, Tkinter está disponible.
+Debe abrirse una ventana pequeña de prueba. Si aparece, la parte gráfica (Tkinter) funciona; se puede cerrar.
 
-## 3.3. Iniciar los servicios de XAMPP
+> **Opcional:** Visual Studio Code sirve para ver el código, pero no es necesario para usar el programa.
 
-1. Abrir XAMPP Control Panel.
-2. Buscar el módulo **Apache** y presionar **Start**.
-3. Buscar el módulo **MySQL** y presionar **Start**.
-4. Verificar que ambos servicios aparezcan activos.
+## 3.2. Descargar el proyecto
 
-> **Nota:** El módulo MySQL de XAMPP utiliza MariaDB como motor de base de datos.
+**Forma 1 (sin Git):**
 
-## 3.4. Acceder a phpMyAdmin
+1. Abrir https://github.com/Fma748/F5.exe_Sistema_Albergue_Peluchin
+2. Presionar el botón verde **Code** y luego **Download ZIP**.
+3. Clic derecho sobre el archivo descargado, **Extraer todo...** y **Extraer**.
 
-Abrir el navegador e ingresar a:
-
-```
-http://localhost/phpmyadmin
-```
-
-Desde esta dirección se podrá administrar la base de datos.
-
-## 3.5. Abrir el proyecto en Visual Studio Code
-
-1. Abrir Visual Studio Code.
-2. Seleccionar **Archivo → Abrir carpeta**.
-3. Buscar la carpeta del proyecto.
-4. Seleccionarla y abrirla.
-5. Verificar que aparezcan los archivos Python y las carpetas `Base_de_Datos` e `imagenes`.
-
-## 3.6. Instalar las dependencias
-
-Abrir la terminal integrada de Visual Studio Code y ejecutar:
-
-Actualizar pip:
+**Forma 2 (con Git):**
 
 ```
-py -m pip install --upgrade pip
+git clone https://github.com/Fma748/F5.exe_Sistema_Albergue_Peluchin
 ```
 
-Instalar las dependencias del proyecto:
+Dentro de la carpeta del proyecto deben estar `app.py`, `conexion.py`, `requirements.txt` y la carpeta `imagenes`.
+
+## 3.3. Instalar las dependencias
+
+1. Abrir la carpeta del proyecto en el Explorador de archivos.
+2. Escribir `cmd` en la barra de direcciones de la carpeta y presionar Enter: se abre una terminal ya ubicada en el proyecto.
+3. Ejecutar:
 
 ```
 py -m pip install -r requirements.txt
+py -m pip install tkcalendar
 ```
 
-El archivo `requirements.txt` contiene las dependencias necesarias para conectar Python con MariaDB.
+| Dependencia | Para qué sirve |
+|---|---|
+| mysql-connector-python | Conectar el programa con la base de datos. |
+| tkcalendar | El calendario para elegir las fechas. |
 
-## 3.7. Configurar la conexión a la base de datos
+## 3.4. Pedir los datos de acceso
 
-Abrir el archivo `conexion.py` y verificar que los datos correspondan a la configuración local de XAMPP.
+Los datos de acceso no se publican en GitHub por seguridad. Hay que pedirlos al administrador del proyecto (Scrum Master, @Fma748):
 
-Ejemplo de conexión:
+| Dato | Para qué sirve |
+|---|---|
+| Host y puerto | Dirección del servidor donde está la base de datos. |
+| Usuario y contraseña de la base de datos | Permiten que el programa se conecte a la base. |
+| Usuario y contraseña del sistema | Permiten iniciar sesión en el programa. |
+
+> **Importante:** el servidor está en la computadora del administrador y se comparte por un túnel (Pinggy). Solo funciona mientras ese equipo está encendido y el túnel abierto, y la dirección y el puerto cambian cada vez que el túnel se vuelve a abrir. Conviene coordinar con el equipo la hora de la revisión.
+
+## 3.5. Configurar la conexión
+
+1. Abrir el archivo `conexion.py` de la carpeta del proyecto con el Bloc de notas (clic derecho, **Abrir con**, **Bloc de notas**).
+2. Reemplazar todo su contenido por lo siguiente, escribiendo los datos recibidos en el paso 3.4:
 
 ```python
 import mysql.connector
-from mysql.connector import Error
 
 def conectar():
-    try:
-        return mysql.connector.connect(
-            host="localhost",
-            user="root",
-            password="",
-            database="Albergue_Peluchin",
-            port=3306
-        )
-    except Error as e:
-        print("Error de conexión:", e)
-        return None
+    return mysql.connector.connect(
+        host="DIRECCION-DEL-TUNEL.run.pinggy-free.link",   # dato del administrador
+        port=00000,                                       # dato del administrador (solo números)
+        user="USUARIO",                                   # dato del administrador
+        password="CONTRASEÑA",                            # dato del administrador
+        database="albergue_peluchin"
+    )
 ```
 
-| Parámetro | Descripción |
-|---|---|
-| host | Dirección local del servidor. |
-| user | Usuario de MariaDB. |
-| password | Contraseña configurada en MariaDB. |
-| database | Nombre de la base de datos. |
-| port | Puerto de conexión, normalmente 3306. |
+3. Guardar el archivo (**Ctrl + S**).
 
-> **Importante:** Si el usuario `root` tiene contraseña, se debe colocar en el campo `password`. El nombre de la base de datos debe coincidir exactamente con el creado en el paso siguiente.
+> Las comillas se mantienen alrededor del host, el usuario y la contraseña; el puerto va **sin** comillas.
 
-## 3.8. Crear la base de datos
+## 3.6. Ejecutar el sistema e iniciar sesión
 
-Con el módulo MySQL de XAMPP iniciado, existen dos formas de crear la base de datos.
-
-**Opción A (recomendada): con el script del proyecto**
-
-```
-py crear_base.py
-```
-
-El programa pide el usuario y la contraseña de MySQL y crea la base con las 24 tablas (los dos archivos .sql de `Base_de_Datos`), sus reglas de validación (CHECK), los triggers y los datos del plan contable.
-
-| Situación | Qué hace el script |
-|---|---|
-| La base no existe | La crea desde cero. |
-| La base ya existe | Pregunta si se desea borrarla y crearla de nuevo. **Los datos se pierden.** |
-
-> **Importante:** Si ya se tenía la base con la estructura anterior (tablas Entrega y Programa), se debe usar esta opción para pasar a la estructura nueva.
-
-**Opción B: con phpMyAdmin**
-
-| Paso | Acción | Descripción |
-|---|---|---|
-| 1 | Ingresar a phpMyAdmin | Abrir `http://localhost/phpmyadmin`. |
-| 2 | Seleccionar Importar | Ingresar a la pestaña **Importar**. |
-| 3 | Seleccionar archivo | Buscar `Base_de_Datos/albergue_peluchin_inicial_corregida.sql`. |
-| 4 | Importar | Presionar **Importar** o **Continuar**. Luego importar también `Base_de_Datos/plan_contable.sql` (parte contable). |
-| 5 | Verificar | Comprobar que se haya creado la base de datos Albergue_Peluchin. |
-| 6 | Comprobar tablas | Verificar que existan las 24 tablas del sistema. |
-
-> **Nota:** La opción B también crea las reglas y los triggers (el archivo usa `DELIMITER`, que phpMyAdmin entiende).
-
-**Si la base ya existe y tiene datos: agregar la parte contable (03/12/2026)**
-
-```
-py -m pip install -r requirements.txt
-py completar_base.py
-```
-
-`completar_base.py` agrega las 7 tablas contables y los datos del plan **sin borrar ningún dato**. Si el programa avisa al entrar que «la base todavía no tiene las tablas de la parte contable», es este paso el que falta.
-
-**Si la base ya existe y tiene datos: aplicar las validaciones nuevas (26/11/2026)**
-
-```
-py aplicar_restricciones.py
-```
-
-Agrega a una base existente, sin borrar datos, las reglas de validación nuevas. Antes de aplicarlas muestra los registros que no las cumplen (por ejemplo una mascota llamada "111" o con nacimiento en 2028) y permite escribir el valor correcto de cada uno. Se puede ejecutar varias veces.
-
-| Regla | Dónde se controla |
-|---|---|
-| Nombres de producto, categoría, unidad, donante, institución, cuidado especial, destino, concepto y destinatario: con letras, no solo números (mínimo 2 caracteres) | Programa y base (CHECK) |
-| Nombres de mascota, especie, raza y nombre completo del usuario: solo letras (el campo no deja escribir números) | Programa y base (CHECK) |
-| Nombre de usuario: 3 a 50 caracteres, letras, números, punto o guion bajo, sin espacios | Programa y base (CHECK) |
-| Teléfonos: solo números, 7 u 8 dígitos (el campo nunca pasa de 8, ni al pegar) | Programa y base (CHECK, VARCHAR(8)) |
-| Largo máximo de cada texto igual al de su columna | Programa (el campo no deja escribir más) y base |
-| Cantidades: mayores que 0, hasta 999999.99 y máximo 2 decimales | Programa y base |
-| Todas las fechas entre 1990 y 2099, y que existan (no 2026-02-30) | Programa y base (CHECK) |
-| No pueden ser futuras: nacimiento, ingreso de mascota y de lote, recepción de donación, consumo e inscripción | Programa y base (triggers) |
-| Mascota: nacimiento ≤ ingreso ≤ salida; la raza debe ser de su especie | Programa y base (CHECK y trigger) |
-| Consumo e inscripción: dentro de la estadía de la mascota (entre su ingreso y su salida) | Programa y base (triggers) |
-| Donante: INSTITUCION lleva institución; PERSONA no | Programa y base (CHECK) |
-| No se ingresan productos ya vencidos; el vencimiento no puede ser anterior al ingreso | Programa y base (trigger y CHECK) |
-| SALIDA lleva destinatario; ENTRADA no (antes era opcional) | Programa y base (trigger) |
-
-## 3.9. Crear el usuario administrador
-
-Antes de iniciar el sistema por primera vez, ejecutar:
-
-```
-py crear_admin.py
-```
-
-El programa solicitará los siguientes datos:
-
-| Dato | Descripción |
-|---|---|
-| Nombre de usuario | Identificador para iniciar sesión. |
-| Nombre completo | Nombre del administrador. |
-| Contraseña | Clave de acceso de mínimo 8 caracteres. |
-| Confirmación | Repetición de la contraseña para verificarla. |
-
-## 3.10. Ejecutar el sistema
-
-Una vez completada la instalación y configuración, ejecutar:
+En la terminal abierta en la carpeta del proyecto, ejecutar:
 
 ```
 py app.py
 ```
 
-Se abrirá la interfaz gráfica del Sistema de Inventario y Suministros del Albergue de Mascotas Peluchin.
+Se abre la ventana de inicio de sesión del albergue. Escribir el **usuario y la contraseña del sistema** que dio el administrador y presionar **INGRESAR AL SISTEMA**.
 
-## 3.11. Primeros pasos dentro del sistema
+Si aparece «No se pudo conectar a MySQL», revisar la sección 6 (Solución de problemas).
 
-Para que los menús desplegables tengan opciones, se recomienda llenar los datos en este orden:
+## 3.7. Probar el sistema
 
-| Orden | Pantalla | Qué registrar |
+La base del servidor ya tiene datos del albergue, así que se puede probar directamente. Recorrido sugerido:
+
+| Orden | Pantalla | Qué probar |
 |---|---|---|
-| 1 | Categorías de productos | Alimento, Medicina, Limpieza... |
-| 2 | Unidades de medida | Kilogramo (kg), Bolsa, Dosis... |
-| 3 | Especies y Razas | Perro, Gato y sus razas. |
-| 4 | Productos | Los productos del albergue, con su stock mínimo. |
-| 5 | Mascotas | Los animales que viven en el albergue. |
-| 6 | Registrar entrada o salida | Las primeras entradas de productos al inventario. |
-| 7 | Contabilidad › Plan contable › Costo diario por especie | Botón «Cargar los valores del plan» (perro Bs 7,62 y gato Bs 3,52 por día). Sin este dato el costo de esa especie sale en 0. |
-| 8 | Contabilidad › Gastos | Botón «Cargar los gastos fijos del plan para un mes» (Bs 3.840). |
-| 9 | Contabilidad › Ingresos y Ventas de accesorios | Donaciones en efectivo, eventos, cuotas de adopción y ventas. |
+| 1 | Inicio | Ver la franja de alertas (stock bajo y lotes por vencer) y los botones de cada sección. |
+| 2 | Existencias | Ver cuánto hay de cada producto; las filas en color necesitan atención. |
+| 3 | Registrar entrada o salida | Registrar una ENTRADA de un producto y luego una SALIDA para una mascota. |
+| 4 | Historial de movimientos | Comprobar que aparecen los dos movimientos registrados. |
+| 5 | Lotes y vencimientos | Ver que la salida descontó primero el lote que vence antes. |
+| 6 | Mascotas y Consumo por mascota | Ver que el consumo de la mascota quedó anotado solo. |
+| 7 | Alertas y Cálculo de las alertas | Ver las alertas y resolver el modelo matemático paso a paso. |
+| 8 | Resumen general | Ver los números generales del albergue. |
+| 9 | Cualquier formulario | Probar las validaciones: un nombre con solo números, una fecha futura o un teléfono de 9 dígitos deben ser rechazados. |
 
+> Los datos que se registren durante la prueba quedan guardados en la base real del proyecto. Para no mezclarlos, se recomienda usar nombres que indiquen que son de prueba (por ejemplo «Prueba revisor»).
 
 # 4. FUNCIONALIDADES DEL SISTEMA
 
@@ -411,36 +313,7 @@ El sistema contempla los siguientes módulos y operaciones:
 | Mascotas | Mascotas, Consumo por mascota, Cuidados especiales, Inscribir en un cuidado. |
 | Donaciones | Donaciones recibidas, Donantes, Instituciones. |
 | Listas y usuarios | Categorías de productos, Unidades de medida, Especies, Razas, Usuarios. |
-| Contabilidad | Costo por mascota (y ficha de cada mascota), Estado de resultados, Ingresos, Ventas de accesorios, Gastos, Plan contable, Accesorios, Costo diario por especie, Activos (inversión inicial), Parámetros del plan. |
-| Reportes | Alertas (stock bajo y vencimientos), Cálculo de las alertas (paso a paso) y Resumen general con gráficas. |
-
-## 4.2.1. Parte contable (Plan de Negocios)
-
-| Punto del plan | Dónde lo cumple el sistema |
-|---|---|
-| 1. Inversión inicial y activos | Plan contable › pestaña 1 (tabla por grupos, subtotales, total Bs 19.685 y gráficas). Se edita en «Activos». |
-| 2. Costos (cuidado por día, quincena, mes; accesorios) | Plan contable › pestaña 2-5. El costo diario sale de «Costo diario por especie» (alimento = g ÷ 1000 × Bs/kg). |
-| 3. Gastos | Pantalla «Gastos» (lo registrado) y parámetros del plan (Bs 3.840 al mes). |
-| 4. Costo o gasto · 5. Fijo o variable | Plan contable › pestaña 2-5, con la gráfica del costo del mes según el número de animales. |
-| 6. Precio de venta = costo + margen | «Accesorios» (margen y margen % calculados) y Plan contable › pestaña 6-7. |
-| 7. Ingresos | «Ingresos» y «Ventas de accesorios»; plan mensual por fuente (Bs 12.220). |
-| 8. Ganancia y estado de resultados | Plan contable › pestaña 8 (mes normal Bs 959 y año 1 Bs 10.656, mes a mes) y «Estado de resultados» con lo real registrado. |
-| Conclusiones | Plan contable › pestaña «Conclusiones», calculadas con los datos actuales. |
-
-### Costo de cada mascota desde que entra hasta que sale
-
-```
-d = (salida u hoy) − ingreso + 1                       días en el albergue
-c = alimento + veterinaria + higiene                   costo de un día de su especie
-g = gastos fijos del mes ÷ (capacidad × días del mes)  su parte de los gastos (3.840 ÷ (35 × 30) = Bs 3,66)
-C = d × c + d × g                                      costo total
-```
-
-Con los valores del plan, un perro cuesta Bs 338,31 al mes y un gato Bs 215,31 (como dice el documento). La pantalla «Costo por mascota» muestra el costo de todas las mascotas (toda la estadía o solo un período), con totales y gráficas; con doble clic se abre la **ficha** de una mascota con el cálculo paso a paso, el costo acumulado día a día, la composición del costo, el costo por mes y lo que el inventario registró para ella. En «Mascotas» también se ven los días y el costo de cuidado de cada una.
-
-## 4.2.2. Reportes en PDF
-
-Todas las pantallas de listas y reportes tienen el botón **PDF / IMPRIMIR**: listas de registro (lo que se ve, con el filtro de búsqueda), Existencias, Lotes, Historial, Alertas, Cálculo de las alertas (todos los pasos con sus dibujos), Costo por mascota, Ficha de costo, Estado de resultados, Plan contable completo, Ventas, Parámetros y Resumen general. El PDF lleva el logo, la fecha, quién lo generó, el número de página, tablas con totales y las mismas gráficas de la pantalla. Se guarda por defecto en la carpeta `Reportes/` y el sistema ofrece abrirlo para imprimirlo.
+| Reportes | Alertas (stock bajo y vencimientos) y Resumen general. |
 
 ## 4.3. Características de la interfaz
 
@@ -453,6 +326,27 @@ Todas las pantallas de listas y reportes tienen el botón **PDF / IMPRIMIR**: li
 | Campos numéricos | Cantidad, stock mínimo y teléfono solo aceptan números. |
 | Buscador | Las listas de registros tienen un cuadro para buscar. |
 | Colores de alerta | Las filas en rojo o naranja indican poco stock, lotes por vencer o vencidos. |
+
+
+## 4.4. Reglas de validación
+
+El programa y la base de datos controlan los datos que se ingresan:
+
+| Regla | Dónde se controla |
+|---|---|
+| Nombres de producto, categoría, unidad, donante, institución, cuidado especial, destino, concepto y destinatario: con letras, no solo números (mínimo 2 caracteres) | Programa y base (CHECK) |
+| Nombres de mascota, especie, raza y nombre completo del usuario: solo letras (el campo no deja escribir números) | Programa y base (CHECK) |
+| Nombre de usuario: 3 a 50 caracteres, letras, números, punto o guion bajo, sin espacios | Programa y base (CHECK) |
+| Teléfonos: solo números, 7 u 8 dígitos (el campo nunca pasa de 8, ni al pegar) | Programa y base (CHECK, VARCHAR(8)) |
+| Largo máximo de cada texto igual al de su columna | Programa (el campo no deja escribir más) y base |
+| Cantidades: mayores que 0, hasta 999999.99 y máximo 2 decimales | Programa y base |
+| Todas las fechas entre 1990 y 2099, y que existan (no 2026-02-30) | Programa y base (CHECK) |
+| No pueden ser futuras: nacimiento, ingreso de mascota y de lote, recepción de donación, consumo e inscripción | Programa y base (triggers) |
+| Mascota: nacimiento ≤ ingreso ≤ salida; la raza debe ser de su especie | Programa y base (CHECK y trigger) |
+| Consumo e inscripción: dentro de la estadía de la mascota (entre su ingreso y su salida) | Programa y base (triggers) |
+| Donante: INSTITUCION lleva institución; PERSONA no | Programa y base (CHECK) |
+| No se ingresan productos ya vencidos; el vencimiento no puede ser anterior al ingreso | Programa y base (trigger y CHECK) |
+| SALIDA lleva destinatario; ENTRADA no (antes era opcional) | Programa y base (trigger) |
 
 
 # 5. ESTRUCTURA DEL PROYECTO
@@ -472,22 +366,11 @@ Albergue_Peluchin_Sistema/
 ├── validaciones.py
 ├── calculo_alertas.py
 ├── lector_sql.py
-├── contabilidad.py
-├── pantallas_contables.py
-├── graficas.py
-├── reporte_pdf.py
-├── pdf_canvas.py
-├── formato.py
-├── ui_comun.py
-├── utilidades.py
 ├── requirements.txt
 ├── README.md
 ├── BITACORA.md
 ├── Base_de_Datos/
-│   ├── albergue_peluchin_inicial_corregida.sql
-│   └── plan_contable.sql
-├── fuentes/            (DejaVu Sans para los PDF)
-├── Reportes/           (se crea sola: PDF generados)
+│   └── albergue_peluchin_inicial_corregida.sql
 └── imagenes/
     ├── logo_grande.png
     ├── logo_pequeno.png
@@ -505,12 +388,7 @@ Albergue_Peluchin_Sistema/
 | crear_base.py | Crea la base de datos desde cero (borra la anterior si existe). |
 | completar_base.py | Agrega las tablas que falten sin borrar datos (solo con la estructura nueva). |
 | aplicar_restricciones.py | Agrega las validaciones nuevas (nombres, teléfonos y fechas) a una base existente sin borrar datos. |
-| calculo_alertas.py | Pantalla «Cálculo de las alertas»: resuelve paso a paso el modelo matemático (F = I + E − D, stock mínimo y vencimiento) con los datos de la base. Gráficas con escala y zonas de alerta; exporta todos los pasos a PDF. |
-| contabilidad.py | Cálculos del plan contable (sin interfaz): costo de cada mascota, costo diario por especie, estado de resultados, plan mensual y año 1, conclusiones. |
-| pantallas_contables.py | Pantallas contables: costo por mascota y su ficha, estado de resultados, plan contable, ventas de accesorios, parámetros y resumen con gráficas. |
-| graficas.py | Gráficas (barras, apiladas, dona, líneas y cascada) que se dibujan igual en pantalla y en el PDF. |
-| reporte_pdf.py · pdf_canvas.py | Arman los reportes PDF (encabezado con logo, tablas, totales, gráficas, número de página). |
-| formato.py · ui_comun.py · utilidades.py | Formato Bs 1.234,56; colores y botones comunes; códigos automáticos y mensajes de error. |
+| calculo_alertas.py | Pantalla «Cálculo de las alertas»: resuelve paso a paso el modelo matemático (F = I + E − D, stock mínimo y vencimiento) con los datos de la base. |
 | validaciones.py | Reglas de validación compartidas por el programa y los scripts (las mismas que tiene la base). |
 | lector_sql.py | Lee el archivo .sql y lo separa en sentencias (entiende DELIMITER, necesario para los triggers). |
 | requirements.txt | Contiene las dependencias necesarias para ejecutar el proyecto. |
@@ -522,15 +400,15 @@ Albergue_Peluchin_Sistema/
 
 | Problema | Posible causa | Solución |
 |---|---|---|
-| Error de conexión con la base de datos | MySQL de XAMPP no está iniciado. | Abrir XAMPP e iniciar el módulo MySQL. |
-| Error de conexión en el puerto 3306 | Puerto incorrecto o servicio detenido. | Comprobar el puerto configurado en XAMPP y en `conexion.py`. |
-| No abre phpMyAdmin | Apache está detenido. | Iniciar Apache desde XAMPP. |
-| No encuentra la base de datos | Nombre incorrecto o base de datos no creada. | Revisar el nombre y ejecutar `py crear_base.py`. |
-| Error «Table doesn't exist» o «Unknown column» | La base tiene la estructura anterior. | Ejecutar `py crear_base.py` para crear la estructura nueva. |
-| Error de mysql.connector | Dependencia no instalada. | Ejecutar `py -m pip install mysql-connector-python`. |
-| Los menús desplegables están vacíos | Faltan datos en las listas de apoyo. | Llenar categorías, unidades, especies y razas (ver 3.11). |
-| No aparece el logo | Falta la carpeta `imagenes`. | Verificar que `imagenes/` esté junto a `app.py`. |
-| Error al ejecutar la aplicación | Terminal ubicada en otra carpeta o error de código. | Abrir la carpeta del proyecto y ejecutar `py app.py`. |
+| `py` no se reconoce como comando | Python no se agregó al PATH al instalarlo. | Volver a ejecutar el instalador de Python, elegir **Modify** y marcar **Add Python to environment variables**. |
+| `No module named 'mysql'` | Falta instalar las dependencias. | Ejecutar `py -m pip install -r requirements.txt`. |
+| `No module named 'tkcalendar'` | Falta el calendario. | Ejecutar `py -m pip install tkcalendar`. |
+| «No se pudo conectar a MySQL» o «Can't connect to MySQL server» | El túnel del servidor está cerrado, o cambiaron la dirección o el puerto. | Avisar al administrador del proyecto para que abra el túnel y pase los datos nuevos; actualizarlos en `conexion.py`. |
+| «Access denied for user» | Usuario o contraseña de la base mal escritos en `conexion.py`. | Revisarlos con los datos que dio el administrador (mayúsculas y minúsculas cuentan). |
+| «Usuario o contraseña incorrectos» al iniciar sesión | Datos del sistema mal escritos o el usuario no existe. | Revisarlos o pedir al administrador que cree el usuario. |
+| Error de sintaxis al ejecutar `py app.py` | Faltan comillas o una coma en `conexion.py`. | Comparar el archivo con el ejemplo del paso 3.5. |
+| No aparece el logo | Falta la carpeta `imagenes`. | Verificar que `imagenes/` esté junto a `app.py` (descargar de nuevo el proyecto si falta). |
+| Error al ejecutar la aplicación | La terminal está en otra carpeta. | Abrir la terminal dentro de la carpeta del proyecto (paso 3.3) y ejecutar `py app.py`. |
 
 ## 6.1. Comandos útiles
 
@@ -539,8 +417,7 @@ Albergue_Peluchin_Sistema/
 | `py --version` | Consultar la versión de Python. |
 | `py -m tkinter` | Comprobar Tkinter. |
 | `py -m pip install -r requirements.txt` | Instalar las dependencias. |
-| `py crear_base.py` | Crear la base de datos desde cero. |
-| `py crear_admin.py` | Crear el usuario administrador. |
+| `py -m pip install tkcalendar` | Instalar el calendario. |
 | `py app.py` | Ejecutar el sistema. |
 
 # 7. CONSIDERACIONES IMPORTANTES
@@ -557,7 +434,8 @@ Albergue_Peluchin_Sistema/
 | DBeaver | No se utiliza en este proyecto. |
 | MySQL Server | No es necesario instalarlo por separado. |
 | Base de datos local | Cada instalación local utiliza su propia base de datos, salvo que se configure un servidor compartido. |
-| Credenciales | No se deben publicar contraseñas reales ni datos privados en GitHub. |
+| Servidor del proyecto | La base compartida está en el equipo del administrador; los datos de acceso (host, puerto, usuario y contraseña) se piden a él. |
+| Credenciales | No se deben publicar contraseñas reales ni datos privados en GitHub. No subir `conexion.py` con los datos del servidor. |
 
 # 8. CRÉDITOS
 
