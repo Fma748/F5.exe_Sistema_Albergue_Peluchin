@@ -62,7 +62,7 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Administrador de base de datos | phpMyAdmin |
 | Base de datos | MariaDB proporcionada por XAMPP |
 | Extensión de Python | Python de Microsoft para Visual Studio Code |
-| Dependencia | mysql-connector-python |
+| Dependencias | mysql-connector-python, tkcalendar (calendario) y reportlab (reportes PDF) |
 
 ## 1.3. Tecnologías utilizadas
 
@@ -88,12 +88,12 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Motor de base de datos | MariaDB |
 | Entorno de ejecución | XAMPP |
 | Administrador | phpMyAdmin |
-| Número de tablas | 17 (más la vista V_Mascota) |
+| Número de tablas | 24: 17 del inventario y 7 de la parte contable (más la vista V_Mascota) |
 | Código en cada tabla | Todas las tablas tienen la columna `codigo` (por ejemplo PRD-0001, MAS-0001), que el sistema genera automáticamente |
 
 ## 2.2. Tablas del sistema
 
-La base de datos está compuesta por las siguientes 17 tablas:
+La base de datos está compuesta por las siguientes 24 tablas (17 del inventario y 7 de la parte contable):
 
 | N.º | Nombre de la tabla | Función general |
 |---|---|---|
@@ -114,6 +114,15 @@ La base de datos está compuesta por las siguientes 17 tablas:
 | 15 | Cuidados_Especiales | Registra los programas de atención especial. |
 | 16 | Mascota_Cuidado | Relaciona las mascotas con los cuidados especiales en los que están inscritas. |
 | 17 | Beneficiario | Registra lo que recibe cada mascota (categoría, fecha, unidad y cantidad). |
+| 18 | Parametro | Valores del plan contable: capacidad (15 perros, 20 gatos), ingresos esperados y gastos fijos del mes. |
+| 19 | Costo_Especie | Costo de cuidar un animal durante un día: alimento (gramos × precio del kg), veterinaria e higiene. |
+| 20 | Activo | Inversión inicial (equipamiento del albergue): Bs 19.685 según el plan. |
+| 21 | Accesorio | Accesorios para la venta: costo, precio de venta (costo + margen), stock y venta mensual del plan. |
+| 22 | Venta_Accesorio | Ventas de accesorios con el precio y el costo de ese momento. |
+| 23 | Ingreso | Donaciones en efectivo, eventos, cuotas de adopción y otros ingresos. |
+| 24 | Gasto | Alquiler, luz/agua/gas, internet, publicidad, veterinario externo, material de escritorio. |
+
+Las 7 tablas contables están en `Base_de_Datos/plan_contable.sql` y se cargan con los datos del documento «La parte contable del Plan de Negocios» (inversión, accesorios, parámetros y gastos fijos).
 
 ## 2.3. Cambios respecto a la versión anterior
 
@@ -265,7 +274,7 @@ Con el módulo MySQL de XAMPP iniciado, existen dos formas de crear la base de d
 py crear_base.py
 ```
 
-El programa pide el usuario y la contraseña de MySQL y crea la base con las 17 tablas, sus reglas de validación (CHECK) y los triggers.
+El programa pide el usuario y la contraseña de MySQL y crea la base con las 24 tablas (los dos archivos .sql de `Base_de_Datos`), sus reglas de validación (CHECK), los triggers y los datos del plan contable.
 
 | Situación | Qué hace el script |
 |---|---|
@@ -281,11 +290,20 @@ El programa pide el usuario y la contraseña de MySQL y crea la base con las 17 
 | 1 | Ingresar a phpMyAdmin | Abrir `http://localhost/phpmyadmin`. |
 | 2 | Seleccionar Importar | Ingresar a la pestaña **Importar**. |
 | 3 | Seleccionar archivo | Buscar `Base_de_Datos/albergue_peluchin_inicial_corregida.sql`. |
-| 4 | Importar | Presionar **Importar** o **Continuar**. |
+| 4 | Importar | Presionar **Importar** o **Continuar**. Luego importar también `Base_de_Datos/plan_contable.sql` (parte contable). |
 | 5 | Verificar | Comprobar que se haya creado la base de datos Albergue_Peluchin. |
-| 6 | Comprobar tablas | Verificar que existan las 17 tablas del sistema. |
+| 6 | Comprobar tablas | Verificar que existan las 24 tablas del sistema. |
 
 > **Nota:** La opción B también crea las reglas y los triggers (el archivo usa `DELIMITER`, que phpMyAdmin entiende).
+
+**Si la base ya existe y tiene datos: agregar la parte contable (03/12/2026)**
+
+```
+py -m pip install -r requirements.txt
+py completar_base.py
+```
+
+`completar_base.py` agrega las 7 tablas contables y los datos del plan **sin borrar ningún dato**. Si el programa avisa al entrar que «la base todavía no tiene las tablas de la parte contable», es este paso el que falta.
 
 **Si la base ya existe y tiene datos: aplicar las validaciones nuevas (26/11/2026)**
 
@@ -350,6 +368,9 @@ Para que los menús desplegables tengan opciones, se recomienda llenar los datos
 | 4 | Productos | Los productos del albergue, con su stock mínimo. |
 | 5 | Mascotas | Los animales que viven en el albergue. |
 | 6 | Registrar entrada o salida | Las primeras entradas de productos al inventario. |
+| 7 | Contabilidad › Plan contable › Costo diario por especie | Botón «Cargar los valores del plan» (perro Bs 7,62 y gato Bs 3,52 por día). Sin este dato el costo de esa especie sale en 0. |
+| 8 | Contabilidad › Gastos | Botón «Cargar los gastos fijos del plan para un mes» (Bs 3.840). |
+| 9 | Contabilidad › Ingresos y Ventas de accesorios | Donaciones en efectivo, eventos, cuotas de adopción y ventas. |
 
 
 # 4. FUNCIONALIDADES DEL SISTEMA
@@ -390,7 +411,36 @@ El sistema contempla los siguientes módulos y operaciones:
 | Mascotas | Mascotas, Consumo por mascota, Cuidados especiales, Inscribir en un cuidado. |
 | Donaciones | Donaciones recibidas, Donantes, Instituciones. |
 | Listas y usuarios | Categorías de productos, Unidades de medida, Especies, Razas, Usuarios. |
-| Reportes | Alertas (stock bajo y vencimientos) y Resumen general. |
+| Contabilidad | Costo por mascota (y ficha de cada mascota), Estado de resultados, Ingresos, Ventas de accesorios, Gastos, Plan contable, Accesorios, Costo diario por especie, Activos (inversión inicial), Parámetros del plan. |
+| Reportes | Alertas (stock bajo y vencimientos), Cálculo de las alertas (paso a paso) y Resumen general con gráficas. |
+
+## 4.2.1. Parte contable (Plan de Negocios)
+
+| Punto del plan | Dónde lo cumple el sistema |
+|---|---|
+| 1. Inversión inicial y activos | Plan contable › pestaña 1 (tabla por grupos, subtotales, total Bs 19.685 y gráficas). Se edita en «Activos». |
+| 2. Costos (cuidado por día, quincena, mes; accesorios) | Plan contable › pestaña 2-5. El costo diario sale de «Costo diario por especie» (alimento = g ÷ 1000 × Bs/kg). |
+| 3. Gastos | Pantalla «Gastos» (lo registrado) y parámetros del plan (Bs 3.840 al mes). |
+| 4. Costo o gasto · 5. Fijo o variable | Plan contable › pestaña 2-5, con la gráfica del costo del mes según el número de animales. |
+| 6. Precio de venta = costo + margen | «Accesorios» (margen y margen % calculados) y Plan contable › pestaña 6-7. |
+| 7. Ingresos | «Ingresos» y «Ventas de accesorios»; plan mensual por fuente (Bs 12.220). |
+| 8. Ganancia y estado de resultados | Plan contable › pestaña 8 (mes normal Bs 959 y año 1 Bs 10.656, mes a mes) y «Estado de resultados» con lo real registrado. |
+| Conclusiones | Plan contable › pestaña «Conclusiones», calculadas con los datos actuales. |
+
+### Costo de cada mascota desde que entra hasta que sale
+
+```
+d = (salida u hoy) − ingreso + 1                       días en el albergue
+c = alimento + veterinaria + higiene                   costo de un día de su especie
+g = gastos fijos del mes ÷ (capacidad × días del mes)  su parte de los gastos (3.840 ÷ (35 × 30) = Bs 3,66)
+C = d × c + d × g                                      costo total
+```
+
+Con los valores del plan, un perro cuesta Bs 338,31 al mes y un gato Bs 215,31 (como dice el documento). La pantalla «Costo por mascota» muestra el costo de todas las mascotas (toda la estadía o solo un período), con totales y gráficas; con doble clic se abre la **ficha** de una mascota con el cálculo paso a paso, el costo acumulado día a día, la composición del costo, el costo por mes y lo que el inventario registró para ella. En «Mascotas» también se ven los días y el costo de cuidado de cada una.
+
+## 4.2.2. Reportes en PDF
+
+Todas las pantallas de listas y reportes tienen el botón **PDF / IMPRIMIR**: listas de registro (lo que se ve, con el filtro de búsqueda), Existencias, Lotes, Historial, Alertas, Cálculo de las alertas (todos los pasos con sus dibujos), Costo por mascota, Ficha de costo, Estado de resultados, Plan contable completo, Ventas, Parámetros y Resumen general. El PDF lleva el logo, la fecha, quién lo generó, el número de página, tablas con totales y las mismas gráficas de la pantalla. Se guarda por defecto en la carpeta `Reportes/` y el sistema ofrece abrirlo para imprimirlo.
 
 ## 4.3. Características de la interfaz
 
@@ -422,11 +472,22 @@ Albergue_Peluchin_Sistema/
 ├── validaciones.py
 ├── calculo_alertas.py
 ├── lector_sql.py
+├── contabilidad.py
+├── pantallas_contables.py
+├── graficas.py
+├── reporte_pdf.py
+├── pdf_canvas.py
+├── formato.py
+├── ui_comun.py
+├── utilidades.py
 ├── requirements.txt
 ├── README.md
 ├── BITACORA.md
 ├── Base_de_Datos/
-│   └── albergue_peluchin_inicial_corregida.sql
+│   ├── albergue_peluchin_inicial_corregida.sql
+│   └── plan_contable.sql
+├── fuentes/            (DejaVu Sans para los PDF)
+├── Reportes/           (se crea sola: PDF generados)
 └── imagenes/
     ├── logo_grande.png
     ├── logo_pequeno.png
@@ -444,7 +505,12 @@ Albergue_Peluchin_Sistema/
 | crear_base.py | Crea la base de datos desde cero (borra la anterior si existe). |
 | completar_base.py | Agrega las tablas que falten sin borrar datos (solo con la estructura nueva). |
 | aplicar_restricciones.py | Agrega las validaciones nuevas (nombres, teléfonos y fechas) a una base existente sin borrar datos. |
-| calculo_alertas.py | Pantalla «Cálculo de las alertas»: resuelve paso a paso el modelo matemático (F = I + E − D, stock mínimo y vencimiento) con los datos de la base. |
+| calculo_alertas.py | Pantalla «Cálculo de las alertas»: resuelve paso a paso el modelo matemático (F = I + E − D, stock mínimo y vencimiento) con los datos de la base. Gráficas con escala y zonas de alerta; exporta todos los pasos a PDF. |
+| contabilidad.py | Cálculos del plan contable (sin interfaz): costo de cada mascota, costo diario por especie, estado de resultados, plan mensual y año 1, conclusiones. |
+| pantallas_contables.py | Pantallas contables: costo por mascota y su ficha, estado de resultados, plan contable, ventas de accesorios, parámetros y resumen con gráficas. |
+| graficas.py | Gráficas (barras, apiladas, dona, líneas y cascada) que se dibujan igual en pantalla y en el PDF. |
+| reporte_pdf.py · pdf_canvas.py | Arman los reportes PDF (encabezado con logo, tablas, totales, gráficas, número de página). |
+| formato.py · ui_comun.py · utilidades.py | Formato Bs 1.234,56; colores y botones comunes; códigos automáticos y mensajes de error. |
 | validaciones.py | Reglas de validación compartidas por el programa y los scripts (las mismas que tiene la base). |
 | lector_sql.py | Lee el archivo .sql y lo separa en sentencias (entiende DELIMITER, necesario para los triggers). |
 | requirements.txt | Contiene las dependencias necesarias para ejecutar el proyecto. |
