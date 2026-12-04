@@ -46,9 +46,7 @@ INSERT INTO Especie
 (id_especie, codigo, nombre)
 VALUES
 (1, 'ESP-0001', 'Perro'),
-(2, 'ESP-0002', 'Gato'),
-(3, 'ESP-0003', 'Conejo');
-
+(2, 'ESP-0002', 'Gato');
 -- Razas (cada una de su especie)
 INSERT INTO Raza
 (id_raza, codigo, nombre, id_especie)
@@ -61,9 +59,7 @@ VALUES
 (6, 'RAZ-0006', 'Mestizo', 2),
 (7, 'RAZ-0007', 'Siamés', 2),
 (8, 'RAZ-0008', 'Persa', 2),
-(9, 'RAZ-0009', 'Angora', 2),
-(10, 'RAZ-0010', 'Rex', 3),
-(11, 'RAZ-0011', 'Cabeza de León', 3);
+(9, 'RAZ-0009', 'Angora', 2);
 
 -- Productos
 INSERT INTO Producto
@@ -72,16 +68,15 @@ VALUES
 (1, 'PRD-0001', 'Croquetas para perro adulto', 'Alimento seco para perros', 1, 1, 1),
 (2, 'PRD-0002', 'Croquetas para cachorro', 'Alimento seco para cachorros', 1, 1, 1),
 (3, 'PRD-0003', 'Croquetas para gato', 'Alimento seco para gatos', 1, 2, 1),
-(4, 'PRD-0004', 'Heno para conejo', 'Alimento natural para conejos', 1, 3, 1),
-(5, 'PRD-0005', 'Vacuna antirrábica', 'Vacuna anual', 2, NULL, 7),
-(6, 'PRD-0006', 'Antiparasitario', 'Desparasitante oral', 2, NULL, 7),
-(7, 'PRD-0007', 'Shampoo veterinario', 'Shampoo para higiene animal', 3, NULL, 3),
-(8, 'PRD-0008', 'Arena para gatos', 'Arena sanitaria', 3, 2, 1),
-(9, 'PRD-0009', 'Collar para perro', 'Collar ajustable', 4, 1, 5),
-(10, 'PRD-0010', 'Juguete de goma', 'Juguete resistente', 5, NULL, 5),
-(11, 'PRD-0011', 'Gasas estériles', 'Material para curaciones', 6, NULL, 6),
-(12, 'PRD-0012', 'Manta para mascotas', 'Manta de abrigo', 7, NULL, 5),
-(13, 'PRD-0013', 'Desinfectante', 'Limpieza del albergue', 8, NULL, 3);
+(4, 'PRD-0004', 'Vacuna antirrábica', 'Vacuna anual', 2, NULL, 7),
+(5, 'PRD-0005', 'Antiparasitario', 'Desparasitante oral', 2, NULL, 7),
+(6, 'PRD-0006', 'Shampoo veterinario', 'Shampoo para higiene animal', 3, NULL, 3),
+(7, 'PRD-0007', 'Arena para gatos', 'Arena sanitaria', 3, 2, 1),
+(8, 'PRD-0008', 'Collar para perro', 'Collar ajustable', 4, 1, 5),
+(9, 'PRD-0009', 'Juguete de goma', 'Juguete resistente', 5, NULL, 5),
+(10, 'PRD-0010', 'Gasas estériles', 'Material para curaciones', 6, NULL, 6),
+(11, 'PRD-0011', 'Manta para mascotas', 'Manta de abrigo', 7, NULL, 5),
+(12, 'PRD-0012', 'Desinfectante', 'Limpieza del albergue', 8, NULL, 3);
 
 -- Instituciones
 INSERT INTO Institucion
@@ -144,11 +139,7 @@ VALUES
 (32, 'MAS-0032', 'Tigre', 2, 8, 'Macho', CURDATE() - INTERVAL 1365 DAY, CURDATE() - INTERVAL 146 DAY, CURDATE() - INTERVAL 12 DAY),
 (33, 'MAS-0033', 'Blanca', 2, 7, 'Hembra', CURDATE() - INTERVAL 2234 DAY, CURDATE() - INTERVAL 99 DAY, CURDATE() - INTERVAL 86 DAY),
 (34, 'MAS-0034', 'Manchas', 2, 8, 'Macho', CURDATE() - INTERVAL 2486 DAY, CURDATE() - INTERVAL 299 DAY, CURDATE() - INTERVAL 68 DAY),
-(35, 'MAS-0035', 'Estrella', 2, 7, 'Hembra', CURDATE() - INTERVAL 838 DAY, CURDATE() - INTERVAL 63 DAY, NULL),
-(36, 'MAS-0036', 'Copito', 3, 11, 'Macho', CURDATE() - INTERVAL 1793 DAY, CURDATE() - INTERVAL 420 DAY, NULL),
-(37, 'MAS-0037', 'Tambor', 3, 11, 'Macho', CURDATE() - INTERVAL 1144 DAY, CURDATE() - INTERVAL 219 DAY, NULL),
-(38, 'MAS-0038', 'Algodón', 3, 10, 'Macho', CURDATE() - INTERVAL 1741 DAY, CURDATE() - INTERVAL 27 DAY, NULL);
-
+(35, 'MAS-0035', 'Estrella', 2, 7, 'Hembra', CURDATE() - INTERVAL 838 DAY, CURDATE() - INTERVAL 63 DAY, NULL);
 -- Cuidados especiales
 INSERT INTO Cuidados_Especiales
 (id_cuidado, codigo, nombre, objetivos, fecha_inicio, fecha_fin)
@@ -165,7 +156,7 @@ INSERT INTO Mascota_Cuidado
 VALUES
 (1, 'MCU-0001', 4, 4, CURDATE() - INTERVAL 231 DAY),
 (2, 'MCU-0002', 5, 23, CURDATE() - INTERVAL 87 DAY),
-(3, 'MCU-0003', 2, 37, CURDATE() - INTERVAL 151 DAY),
+(3, 'MCU-0003', 2, 21, CURDATE() - INTERVAL 151 DAY),
 (4, 'MCU-0004', 5, 2, CURDATE() - INTERVAL 105 DAY),
 (5, 'MCU-0005', 4, 35, CURDATE() - INTERVAL 43 DAY),
 (6, 'MCU-0006', 4, 33, CURDATE() - INTERVAL 95 DAY),
@@ -175,7 +166,7 @@ VALUES
 (10, 'MCU-0010', 2, 10, CURDATE() - INTERVAL 177 DAY),
 (11, 'MCU-0011', 2, 15, CURDATE() - INTERVAL 2 DAY),
 (12, 'MCU-0012', 5, 32, CURDATE() - INTERVAL 24 DAY),
-(13, 'MCU-0013', 4, 38, CURDATE() - INTERVAL 27 DAY),
+(13, 'MCU-0013', 4, 34, CURDATE() - INTERVAL 27 DAY),
 (14, 'MCU-0014', 2, 16, CURDATE() - INTERVAL 123 DAY);
 
 -- Lotes (algunos vencen pronto para ver las alertas)
@@ -196,9 +187,8 @@ VALUES
 (12, 'LOT-0012', 10, 30.00, 17.00, CURDATE() - INTERVAL 160 DAY, NULL),
 (13, 'LOT-0013', 11, 60.00, 42.00, CURDATE() - INTERVAL 110 DAY, CURDATE() + INTERVAL 700 DAY),
 (14, 'LOT-0014', 12, 15.00, 1.00, CURDATE() - INTERVAL 95 DAY, NULL),
-(15, 'LOT-0015', 13, 24.00, 16.00, CURDATE() - INTERVAL 130 DAY, CURDATE() + INTERVAL 500 DAY),
-(16, 'LOT-0016', 8, 60.00, 45.00, CURDATE() - INTERVAL 25 DAY, NULL),
-(17, 'LOT-0017', 6, 15.00, 13.00, CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 300 DAY);
+(15, 'LOT-0015', 8, 60.00, 45.00, CURDATE() - INTERVAL 25 DAY, NULL),
+(16, 'LOT-0016', 6, 15.00, 13.00, CURDATE() - INTERVAL 10 DAY, CURDATE() + INTERVAL 300 DAY);
 
 -- Movimientos de entrada y salida (a nombre del administrador)
 INSERT INTO Movimiento
@@ -295,12 +285,10 @@ VALUES
 (38, 'DET-0038', 38, 5, 2.00, 'Alimentación de mascotas', 'Mascota: Lily'),
 (39, 'DET-0039', 39, 16, 5.00, 'Higiene de mascotas', 'Área veterinaria'),
 (40, 'DET-0040', 40, 5, 8.00, 'Alimentación de mascotas', 'Mascota: Garfield'),
-(41, 'DET-0041', 41, 17, 15.00, 'Donación de empresa', NULL),
-(42, 'DET-0042', 42, 2, 10.00, 'Alimentación de mascotas', 'Mascota: Luna'),
-(43, 'DET-0043', 43, 2, 3.00, 'Alimentación de mascotas', 'Mascota: Canelo'),
-(44, 'DET-0044', 44, 17, 2.00, 'Atención veterinaria', 'Mascota: Mora'),
-(45, 'DET-0045', 45, 5, 5.00, 'Alimentación de mascotas', 'Mascota: Mia'),
-(46, 'DET-0046', 46, 8, 5.00, 'Atención veterinaria', 'Mascota: Daisy');
+(41, 'DET-0041', 42, 2, 10.00, 'Alimentación de mascotas', 'Mascota: Luna'),
+(42, 'DET-0042', 43, 2, 3.00, 'Alimentación de mascotas', 'Mascota: Canelo'),
+(43, 'DET-0043', 45, 5, 5.00, 'Alimentación de mascotas', 'Mascota: Mia'),
+(44, 'DET-0044', 46, 8, 5.00, 'Atención veterinaria', 'Mascota: Daisy');
 
 -- Inventario: stock actual = suma de sus lotes
 INSERT INTO Inventario
@@ -317,8 +305,7 @@ VALUES
 (9, 'INV-0009', 9, 7.00, 5.00),
 (10, 'INV-0010', 10, 17.00, 6.00),
 (11, 'INV-0011', 11, 42.00, 10.00),
-(12, 'INV-0012', 12, 1.00, 6.00),
-(13, 'INV-0013', 13, 16.00, 8.00);
+(12, 'INV-0012', 12, 1.00, 6.00);
 
 -- Consumo de cada mascota (de las salidas de alimento y medicamentos)
 INSERT INTO Beneficiario
