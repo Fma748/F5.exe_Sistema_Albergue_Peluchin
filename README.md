@@ -141,7 +141,7 @@ La base de datos está compuesta por las siguientes 22 tablas:
 
 ## 2.4. Datos de prueba
 
-El archivo `Base_de_Datos/datos_prueba.sql` llena todas las tablas, menos `Usuario`, con datos variados para probar el sistema: 38 mascotas (perros, gatos y conejos, algunas ya adoptadas), 13 productos con sus lotes, entradas y salidas, donantes, donaciones, cuidados especiales, consumo de cada mascota, accesorios, ventas, ingresos y gastos de los últimos 6 meses.
+El archivo `Base_de_Datos/datos_prueba.sql` llena todas las tablas, menos `Usuario`, con datos variados para probar el sistema: 35 mascotas (perros y gatos, algunas ya adoptadas), 12 productos con sus lotes, entradas y salidas, donantes, donaciones, cuidados especiales, consumo de cada mascota, accesorios, ventas, ingresos y gastos de los últimos 6 meses.
 
 Las fechas se escriben respecto al día de hoy (`CURDATE() - INTERVAL n DAY`), así los datos siempre cumplen las reglas de la base (ninguna fecha futura, ningún lote ingresado ya vencido) y siempre hay alertas de stock bajo y de lotes por vencer para revisar.
 

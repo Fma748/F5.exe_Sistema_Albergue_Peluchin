@@ -31,6 +31,32 @@ CREATE DATABASE IF NOT EXISTS Albergue_Peluchin
     CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE Albergue_Peluchin;
 
+-- -----------------------------------------------------
+-- Limpieza de una versión anterior de la parte contable
+-- (solo actúa si la base todavía tiene esas tablas; en una base nueva no hace nada)
+-- -----------------------------------------------------
+DROP TABLE IF EXISTS Venta_Accesorio;
+DROP TABLE IF EXISTS Parametro;
+DROP TABLE IF EXISTS Activo;
+DROP VIEW IF EXISTS V_Mascota;
+DROP PROCEDURE IF EXISTS limpiar_version_anterior;
+
+DELIMITER //
+-- Costo_Especie de la versión anterior (con alimento_g_dia y precio_kg) se borra para crearla de nuevo
+CREATE PROCEDURE limpiar_version_anterior()
+BEGIN
+    IF EXISTS (SELECT 1 FROM information_schema.COLUMNS
+               WHERE TABLE_SCHEMA = DATABASE()
+                 AND LOWER(TABLE_NAME) = 'costo_especie'
+                 AND LOWER(COLUMN_NAME) = 'alimento_g_dia') THEN
+        DROP TABLE Costo_Especie;
+    END IF;
+END//
+DELIMITER ;
+
+CALL limpiar_version_anterior();
+DROP PROCEDURE IF EXISTS limpiar_version_anterior;
+
 -- CREACION DE LAS TABLAS
 
 -- -----------------------------------------------------
@@ -274,7 +300,7 @@ CREATE TABLE Mascota (
     id_especie       INT NOT NULL,
     id_raza          INT NULL,
     sexo             ENUM('Macho','Hembra') NOT NULL,
-    fecha_nacimiento DATE NULL,                 -- aproximada; la edad se calcula en V_Mascota
+    fecha_nacimiento DATE NULL,                 -- aproximada; la edad la calcula el programa
     fecha_ingreso    DATE NOT NULL,
     fecha_salida     DATE NULL,
 
@@ -447,13 +473,6 @@ CREATE TABLE Gasto (
     INDEX idx_gasto_fecha (fecha)
 );
 
--- -----------------------------------------------------
--- Vista: mascota con su edad calculada
--- -----------------------------------------------------
-CREATE OR REPLACE VIEW V_Mascota AS
-SELECT m.*,
-       TIMESTAMPDIFF(YEAR, m.fecha_nacimiento, CURDATE()) AS edad
-FROM Mascota m;
 
 -- =====================================================
 -- REGLAS QUE NO PUEDEN SER CHECK
