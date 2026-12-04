@@ -29,6 +29,8 @@ El sistema facilita el manejo de la información mediante funcionalidades que pe
 
 Asimismo, contempla el registro de las mascotas, de lo que consume cada una y de los cuidados especiales que reciben, permitiendo mantener una mejor organización de la información y una distribución más ordenada de los suministros.
 
+También incluye una **parte contable básica**: calcula lo que se gastó en cada mascota desde que entró hasta que salió del albergue, registra las ventas de accesorios, los ingresos y los gastos, y muestra reportes con gráficas. Todos los reportes y listas se pueden descargar en **PDF** (para imprimir) y en **Excel / CSV**.
+
 
 # 1. REQUISITOS
 
@@ -48,6 +50,8 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Tkinter | Incluido con Python | Desarrollo de la interfaz gráfica |
 | mysql-connector-python | 26.10.0 | Conexión entre Python y MariaDB |
 | tkcalendar | 1.6 o superior | Calendario para elegir las fechas |
+| reportlab | 4.0 o superior | Reportes en PDF |
+| openpyxl | 3.1 o superior | Reportes en Excel (.xlsx) |
 
 > **Nota:** Las versiones de XAMPP y sus componentes corresponden al paquete de referencia XAMPP 8.5.12. Si se utiliza otra versión, las versiones de PHP, MariaDB y phpMyAdmin pueden variar.
 
@@ -89,12 +93,12 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Motor de base de datos | MariaDB |
 | Entorno de ejecución | XAMPP |
 | Administrador | phpMyAdmin |
-| Número de tablas | 17 (más la vista V_Mascota) |
+| Número de tablas | 22: 17 del inventario y 5 de la parte contable (más la vista V_Mascota) |
 | Código en cada tabla | Todas las tablas tienen la columna `codigo` (por ejemplo PRD-0001, MAS-0001), que el sistema genera automáticamente |
 
 ## 2.2. Tablas del sistema
 
-La base de datos está compuesta por las siguientes 17 tablas:
+La base de datos está compuesta por las siguientes 22 tablas:
 
 | N.º | Nombre de la tabla | Función general |
 |---|---|---|
@@ -115,6 +119,11 @@ La base de datos está compuesta por las siguientes 17 tablas:
 | 15 | Cuidados_Especiales | Registra los programas de atención especial. |
 | 16 | Mascota_Cuidado | Relaciona las mascotas con los cuidados especiales en los que están inscritas. |
 | 17 | Beneficiario | Registra lo que recibe cada mascota (categoría, fecha, unidad y cantidad). |
+| 18 | Costo_Especie | Lo que cuesta cuidar un animal un día: alimento, veterinaria e higiene (perro Bs 7,62 y gato Bs 3,52 según el plan contable). |
+| 19 | Accesorio | Accesorios que el albergue vende: costo, precio de venta y stock. |
+| 20 | Venta | Ventas de accesorios. La base completa el precio y el costo, controla el stock y lo descuenta. |
+| 21 | Ingreso | Dinero que recibe el albergue: donaciones en efectivo, eventos, cuotas de adopción y otros. |
+| 22 | Gasto | Gastos del albergue: alquiler, luz, agua, internet, veterinario externo... |
 
 ## 2.3. Cambios respecto a la versión anterior
 
@@ -130,7 +139,15 @@ La base de datos está compuesta por las siguientes 17 tablas:
 | Entrega | Se eliminó la tabla. Las entregas se registran como Movimiento de tipo SALIDA. |
 | Producto | El stock mínimo pasó a la tabla Inventario. |
 
-## 2.4. Administración de la base de datos
+## 2.4. Datos de prueba
+
+El archivo `Base_de_Datos/datos_prueba.sql` llena todas las tablas, menos `Usuario`, con datos variados para probar el sistema: 38 mascotas (perros, gatos y conejos, algunas ya adoptadas), 13 productos con sus lotes, entradas y salidas, donantes, donaciones, cuidados especiales, consumo de cada mascota, accesorios, ventas, ingresos y gastos de los últimos 6 meses.
+
+Las fechas se escriben respecto al día de hoy (`CURDATE() - INTERVAL n DAY`), así los datos siempre cumplen las reglas de la base (ninguna fecha futura, ningún lote ingresado ya vencido) y siempre hay alertas de stock bajo y de lotes por vencer para revisar.
+
+Se carga en una base recién creada (y con el administrador ya creado) con `py cargar_datos.py`, o desde phpMyAdmin con **Importar**.
+
+## 2.5. Administración de la base de datos
 
 La base de datos se administra mediante phpMyAdmin, incluido en XAMPP.
 
@@ -158,6 +175,7 @@ Esta guía es para una persona externa al equipo (docente, evaluador o revisor) 
 | 3.5 | Configurar la conexión | 2 minutos |
 | 3.6 | Ejecutar el sistema e iniciar sesión | 1 minuto |
 | 3.7 | Probar el sistema | Libre |
+| 3.8 | Ver la base de datos en phpMyAdmin (opcional) | 2 minutos |
 
 ## 3.1. Instalar Python
 
@@ -203,23 +221,30 @@ Dentro de la carpeta del proyecto deben estar `app.py`, `conexion.py`, `requirem
 
 ```
 py -m pip install -r requirements.txt
-py -m pip install tkcalendar
 ```
 
 | Dependencia | Para qué sirve |
 |---|---|
 | mysql-connector-python | Conectar el programa con la base de datos. |
 | tkcalendar | El calendario para elegir las fechas. |
+| reportlab | Crear los reportes en PDF. |
+| openpyxl | Crear los reportes en Excel. |
 
 ## 3.4. Pedir los datos de acceso
 
-Los datos de acceso no se publican en GitHub por seguridad. Hay que pedirlos al administrador del proyecto (Scrum Master, @Fma748):
+Los datos de conexión a la base de datos no se publican en GitHub por seguridad. Hay que pedirlos al administrador del proyecto (Scrum Master, @Fma748):
 
 | Dato | Para qué sirve |
 |---|---|
 | Host y puerto | Dirección del servidor donde está la base de datos. |
-| Usuario y contraseña de la base de datos | Permiten que el programa se conecte a la base. |
-| Usuario y contraseña del sistema | Permiten iniciar sesión en el programa. |
+| Usuario y contraseña de la base de datos | Permiten que el programa se conecte a la base (y entrar a phpMyAdmin). |
+| Enlace de phpMyAdmin (opcional) | Permite ver las tablas de la base desde el navegador (paso 3.8). |
+
+Para **iniciar sesión en el programa** ya existe una cuenta de prueba (no hace falta pedirla):
+
+| Usuario del sistema | Contraseña |
+|---|---|
+| `Prueba` | `Prueba2026*` |
 
 > **Importante:** el servidor está en la computadora del administrador y se comparte por un túnel (Pinggy). Solo funciona mientras ese equipo está encendido y el túnel abierto, y la dirección y el puerto cambian cada vez que el túnel se vuelve a abrir. Conviene coordinar con el equipo la hora de la revisión.
 
@@ -253,7 +278,14 @@ En la terminal abierta en la carpeta del proyecto, ejecutar:
 py app.py
 ```
 
-Se abre la ventana de inicio de sesión del albergue. Escribir el **usuario y la contraseña del sistema** que dio el administrador y presionar **INGRESAR AL SISTEMA**.
+Se abre la ventana de inicio de sesión del albergue. Escribir la cuenta de prueba y presionar **INGRESAR AL SISTEMA**:
+
+| Campo | Valor |
+|---|---|
+| Usuario | `Prueba` |
+| Contraseña | `Prueba2026*` |
+
+La contraseña distingue mayúsculas y minúsculas y termina en asterisco (`*`).
 
 Si aparece «No se pudo conectar a MySQL», revisar la sección 6 (Solución de problemas).
 
@@ -272,8 +304,36 @@ La base del servidor ya tiene datos del albergue, así que se puede probar direc
 | 7 | Alertas y Cálculo de las alertas | Ver las alertas y resolver el modelo matemático paso a paso. |
 | 8 | Resumen general | Ver los números generales del albergue. |
 | 9 | Cualquier formulario | Probar las validaciones: un nombre con solo números, una fecha futura o un teléfono de 9 dígitos deben ser rechazados. |
+| 10 | Parte contable › Gasto por mascota | Ver lo gastado en cada mascota y abrir la ficha de una con doble clic. |
+| 11 | Parte contable › Ventas de accesorios | Registrar una venta y comprobar en «Accesorios» que el stock bajó. |
+| 12 | Parte contable › Ventas, ingresos y gastos | Elegir un período y revisar lo vendido, lo ganado y lo gastado. |
+| 13 | Cualquier reporte o lista | Presionar **PDF** y **EXCEL** y abrir los archivos descargados. |
 
 > Los datos que se registren durante la prueba quedan guardados en la base real del proyecto. Para no mezclarlos, se recomienda usar nombres que indiquen que son de prueba (por ejemplo «Prueba revisor»).
+
+## 3.8. Ver la base de datos en phpMyAdmin (opcional)
+
+Para revisar las tablas y los datos directamente, la base también se comparte con phpMyAdmin por un túnel de Pinggy. No hace falta instalar nada: solo un navegador.
+
+1. Abrir en el navegador el enlace de phpMyAdmin que dio el administrador. Tiene esta forma:
+
+```
+https://DIRECCION-DEL-TUNEL.a.free.pinggy.link/phpmyadmin
+```
+
+2. En la pantalla de inicio de phpMyAdmin escribir el **usuario y la contraseña de la base de datos** (los mismos del archivo `conexion.py`, paso 3.5) y presionar **Continuar**.
+3. A la izquierda, elegir la base **albergue_peluchin** para ver sus 22 tablas (sección 2.2).
+
+| Qué revisar | Dónde |
+|---|---|
+| Datos de una tabla | Clic en el nombre de la tabla, pestaña **Examinar**. |
+| Estructura y reglas (CHECK) | Pestaña **Estructura**. |
+| Triggers de validación | Base `albergue_peluchin`, pestaña **Disparadores**. |
+| Ver que un movimiento hecho en el programa quedó guardado | Tablas `Movimiento`, `Detalle_Movimiento`, `Lote` e `Inventario`. |
+
+> **Recomendación:** usar phpMyAdmin solo para consultar. Los datos se registran desde el programa, que aplica todas las validaciones y genera los códigos automáticos (PRD-0001, MAS-0001...).
+
+> El enlace de phpMyAdmin también dura como máximo 60 minutos y cambia cada vez que el administrador abre el túnel de nuevo.
 
 # 4. FUNCIONALIDADES DEL SISTEMA
 
@@ -289,7 +349,9 @@ El sistema contempla los siguientes módulos y operaciones:
 | Control de lotes | Seguimiento de cantidades y fechas de vencimiento. |
 | Gestión de mascotas | Registro de mascotas, de su ingreso y salida, y de lo que consume cada una. |
 | Cuidados especiales | Registro de cuidados especiales e inscripción de mascotas. |
-| Reportes y consultas | Existencias, historial de movimientos, alertas y resumen general. |
+| Reportes y consultas | Existencias, historial de movimientos, alertas, cálculo de las alertas paso a paso y resumen general con gráficas. |
+| Parte contable | Gasto por mascota, ventas de accesorios, ingresos, gastos y sus reportes con gráficas. |
+| Descarga de reportes | Botones **PDF** y **EXCEL** en las listas y los reportes. |
 
 ## 4.1. Control de inventario
 
@@ -313,7 +375,8 @@ El sistema contempla los siguientes módulos y operaciones:
 | Mascotas | Mascotas, Consumo por mascota, Cuidados especiales, Inscribir en un cuidado. |
 | Donaciones | Donaciones recibidas, Donantes, Instituciones. |
 | Listas y usuarios | Categorías de productos, Unidades de medida, Especies, Razas, Usuarios. |
-| Reportes | Alertas (stock bajo y vencimientos) y Resumen general. |
+| Reportes | Alertas (stock bajo y vencimientos), Cálculo de las alertas y Resumen general. |
+| Parte contable (botón al pie del inicio) | Reportes: Gasto por mascota, Ventas, ingresos y gastos, Reporte del inventario. Registros: Ventas de accesorios, Ingresos, Gastos, Accesorios, Costo diario por especie. |
 
 ## 4.3. Características de la interfaz
 
@@ -328,7 +391,42 @@ El sistema contempla los siguientes módulos y operaciones:
 | Colores de alerta | Las filas en rojo o naranja indican poco stock, lotes por vencer o vencidos. |
 
 
-## 4.4. Reglas de validación
+## 4.4. Parte contable
+
+Se abre con el botón **PARTE CONTABLE** al pie de la pantalla de inicio.
+
+| Reporte | Qué muestra | Gráficas |
+|---|---|---|
+| Gasto por mascota | Lo gastado en cada mascota desde que entró hasta que salió (o hasta hoy): días, costo de un día, alimento, veterinaria, higiene y total. Filtros por estado, especie y nombre. Con doble clic se abre la ficha de la mascota, con el cálculo y lo que el inventario le entregó. | Mascotas en las que más se gastó · gasto por especie |
+| Ventas, ingresos y gastos | Lo vendido, la ganancia por ventas, los otros ingresos, los gastos y el resultado del período elegido; lo vendido por accesorio, lo gastado por concepto y el detalle de cada operación. | Ingresos y gastos de los últimos 6 meses · de dónde vino el dinero |
+| Reporte del inventario | Existencias de cada producto, productos con stock bajo y lotes vencidos o por vencer. | Estado de los productos · productos cerca del stock mínimo · movimientos por mes · productos por categoría |
+
+Cálculos:
+
+```
+Días en el albergue = (fecha de salida u hoy) − fecha de ingreso + 1
+Gasto de la mascota = días × (alimento + veterinaria + higiene de un día de su especie)
+Ganancia por ventas = lo vendido − costo de lo vendido
+Resultado           = ingresos (ventas + donaciones + eventos + adopciones)
+                      − costo de lo vendido − cuidado de los animales − gastos
+```
+
+Ejemplo: un perro que estuvo 30 días cuesta 30 × Bs 7,62 = **Bs 228,60**.
+
+Cada venta descuenta el stock del accesorio (la base no deja vender más de lo que hay) y, si se borra, las unidades vuelven al stock. Las donaciones de alimento no son ingresos en dinero: entran al inventario.
+
+## 4.5. Reportes en PDF y Excel
+
+Las listas de registro, Existencias, Lotes, Historial, Alertas, los reportes de la parte contable y el Resumen general tienen los botones:
+
+| Botón | Qué descarga |
+|---|---|
+| **PDF** | Reporte listo para imprimir: logo, título, fecha, usuario, número de página, tablas con totales y las mismas gráficas de la pantalla. |
+| **EXCEL** | Libro de Excel (.xlsx) con una hoja por tabla, números y fechas reales (se pueden sumar y ordenar). En la ventana para guardar también se puede elegir **CSV**. |
+
+Las listas se descargan con la búsqueda que esté aplicada. Los archivos se guardan por defecto en la carpeta `Reportes/` y el sistema ofrece abrirlos. «Cálculo de las alertas» también se descarga en PDF con todos sus pasos.
+
+## 4.6. Reglas de validación
 
 El programa y la base de datos controlan los datos que se ingresan:
 
@@ -366,11 +464,24 @@ Albergue_Peluchin_Sistema/
 ├── validaciones.py
 ├── calculo_alertas.py
 ├── lector_sql.py
+├── cargar_datos.py
+├── contabilidad.py
+├── pantallas_contables.py
+├── graficas.py
+├── reporte_pdf.py
+├── pdf_canvas.py
+├── exportar.py
+├── formato.py
+├── ui_comun.py
+├── utilidades.py
 ├── requirements.txt
 ├── README.md
 ├── BITACORA.md
 ├── Base_de_Datos/
-│   └── albergue_peluchin_inicial_corregida.sql
+│   ├── albergue_peluchin_inicial_corregida.sql
+│   └── datos_prueba.sql
+├── fuentes/            (letra de los PDF)
+├── Reportes/           (se crea sola: reportes descargados)
 └── imagenes/
     ├── logo_grande.png
     ├── logo_pequeno.png
@@ -388,11 +499,19 @@ Albergue_Peluchin_Sistema/
 | crear_base.py | Crea la base de datos desde cero (borra la anterior si existe). |
 | completar_base.py | Agrega las tablas que falten sin borrar datos (solo con la estructura nueva). |
 | aplicar_restricciones.py | Agrega las validaciones nuevas (nombres, teléfonos y fechas) a una base existente sin borrar datos. |
-| calculo_alertas.py | Pantalla «Cálculo de las alertas»: resuelve paso a paso el modelo matemático (F = I + E − D, stock mínimo y vencimiento) con los datos de la base. |
+| calculo_alertas.py | Pantalla «Cálculo de las alertas»: resuelve paso a paso el modelo matemático (F = I + E − D, stock mínimo y vencimiento) con los datos de la base, con gráficas con escala y zonas de alerta. |
+| cargar_datos.py | Carga los datos de prueba (`datos_prueba.sql`) en una base vacía. |
+| contabilidad.py | Cálculos de la parte contable: gasto de cada mascota, ventas, ingresos, gastos y resultado. |
+| pantallas_contables.py | Pantallas de la parte contable, del reporte del inventario y del resumen general. |
+| graficas.py | Gráficas de barras, dona y líneas (las mismas en la pantalla y en el PDF). |
+| reporte_pdf.py · pdf_canvas.py | Arman los reportes en PDF. |
+| exportar.py | Crea los reportes en Excel (.xlsx) y CSV. |
+| formato.py · ui_comun.py · utilidades.py | Formato de montos (Bs 1.234,56), botones y colores comunes, códigos automáticos y mensajes de error. |
 | validaciones.py | Reglas de validación compartidas por el programa y los scripts (las mismas que tiene la base). |
 | lector_sql.py | Lee el archivo .sql y lo separa en sentencias (entiende DELIMITER, necesario para los triggers). |
 | requirements.txt | Contiene las dependencias necesarias para ejecutar el proyecto. |
-| Base_de_Datos/ | Contiene el script SQL de la base de datos. |
+| Base_de_Datos/ | Script de la base de datos y datos de prueba. |
+| fuentes/ | Letra DejaVu Sans que usan los PDF. |
 | imagenes/ | Contiene el logo del albergue que se muestra en la interfaz. |
 | BITACORA.md | Registro del trabajo colaborativo del equipo. |
 
@@ -402,11 +521,17 @@ Albergue_Peluchin_Sistema/
 |---|---|---|
 | `py` no se reconoce como comando | Python no se agregó al PATH al instalarlo. | Volver a ejecutar el instalador de Python, elegir **Modify** y marcar **Add Python to environment variables**. |
 | `No module named 'mysql'` | Falta instalar las dependencias. | Ejecutar `py -m pip install -r requirements.txt`. |
-| `No module named 'tkcalendar'` | Falta el calendario. | Ejecutar `py -m pip install tkcalendar`. |
+| `No module named 'tkcalendar'`, `'reportlab'` u `'openpyxl'` | Faltan dependencias. | Ejecutar `py -m pip install -r requirements.txt`. |
+| «Falta instalar una librería» al descargar un PDF o Excel | Faltan dependencias. | Ejecutar `py -m pip install -r requirements.txt`. |
+| «No se pudo guardar: el archivo está abierto» | El PDF o Excel con ese nombre está abierto. | Cerrarlo o guardar con otro nombre. |
+| El gasto de una mascota sale en 0 | Su especie no tiene costo diario. | Registrarlo en Parte contable › Costo diario por especie. |
+| «No hay stock suficiente de ese accesorio» | Se quiere vender más de lo que hay. | Vender menos o actualizar el stock en Accesorios. |
 | «No se pudo conectar a MySQL» o «Can't connect to MySQL server» | El túnel del servidor está cerrado, o cambiaron la dirección o el puerto. | Avisar al administrador del proyecto para que abra el túnel y pase los datos nuevos; actualizarlos en `conexion.py`. |
 | «Access denied for user» | Usuario o contraseña de la base mal escritos en `conexion.py`. | Revisarlos con los datos que dio el administrador (mayúsculas y minúsculas cuentan). |
-| «Usuario o contraseña incorrectos» al iniciar sesión | Datos del sistema mal escritos o el usuario no existe. | Revisarlos o pedir al administrador que cree el usuario. |
+| «Usuario o contraseña incorrectos» al iniciar sesión | Datos mal escritos. | Usar `Prueba` y `Prueba2026*` (con P mayúscula y el asterisco al final). Si sigue fallando, avisar al administrador. |
 | Error de sintaxis al ejecutar `py app.py` | Faltan comillas o una coma en `conexion.py`. | Comparar el archivo con el ejemplo del paso 3.5. |
+| El enlace de phpMyAdmin no abre o muestra un error de Pinggy | El túnel de phpMyAdmin se cerró (dura 60 minutos). | Pedir al administrador el enlace nuevo. |
+| phpMyAdmin dice «Acceso denegado» o «No se puede iniciar sesión en el servidor MySQL» | Usuario o contraseña de la base mal escritos. | Usar los mismos datos de `conexion.py`. |
 | No aparece el logo | Falta la carpeta `imagenes`. | Verificar que `imagenes/` esté junto a `app.py` (descargar de nuevo el proyecto si falta). |
 | Error al ejecutar la aplicación | La terminal está en otra carpeta. | Abrir la terminal dentro de la carpeta del proyecto (paso 3.3) y ejecutar `py app.py`. |
 
@@ -417,7 +542,6 @@ Albergue_Peluchin_Sistema/
 | `py --version` | Consultar la versión de Python. |
 | `py -m tkinter` | Comprobar Tkinter. |
 | `py -m pip install -r requirements.txt` | Instalar las dependencias. |
-| `py -m pip install tkcalendar` | Instalar el calendario. |
 | `py app.py` | Ejecutar el sistema. |
 
 # 7. CONSIDERACIONES IMPORTANTES

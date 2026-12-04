@@ -38,7 +38,7 @@ def main():
         print(f"Base creada correctamente ({len(sentencias)} sentencias ejecutadas).")
 
         cur.execute("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
-        print("Tablas creadas:", len(cur.fetchall()), "(deben ser 17)")
+        print("Tablas creadas:", len(cur.fetchall()), "(deben ser 22: 17 del inventario y 5 de la parte contable)")
 
         cur.execute("SHOW TRIGGERS")
         print("Triggers de validación:", len(cur.fetchall()))

@@ -11,26 +11,12 @@ from seguridad import autenticar, generar_hash
 import validaciones as V
 import calculo_alertas as CA
 
-CARPETA = os.path.dirname(os.path.abspath(__file__))
-FUENTE = "Segoe UI"
-FUENTE_EMOJI = "Segoe UI Emoji"
-
-# ----------------------------------------------------------------------
-# Colores (combinan con el logo: fondo negro, líneas blancas)
-# ----------------------------------------------------------------------
-NEGRO = "#000000"
-FONDO = "#FFF8EE"
-BLANCO = "#FFFFFF"
-NARANJA = "#F2994A"
-VERDE = "#23874B"
-AZUL = "#2563C9"
-CELESTE = "#3B9BD9"
-ROSA = "#E0608A"
-ROJO = "#C93B3B"
-GRIS = "#6B7280"
-TEXTO = "#222222"
-BORDE = "#E5D9C8"
-AYUDA_BG = "#FFF1CC"
+from ui_comun import (CARPETA, FUENTE, FUENTE_EMOJI, NEGRO, FONDO, BLANCO, NARANJA, VERDE, AZUL, CELESTE, ROSA,
+                      ROJO, GRIS, TEXTO, BORDE, AYUDA_BG, MORADO, boton, Accion, guardar_archivo)
+from utilidades import siguiente_codigo, texto_error
+from reporte_pdf import Reporte
+from pantallas_contables import PantallasContables
+import contabilidad as K
 
 # ----------------------------------------------------------------------
 # Datos de los formularios (qué se registra en cada pantalla)
@@ -45,13 +31,20 @@ FK_INFO = {
     "id_donante": ("Donante", "id_donante", "x.nombre"),
     "id_cuidado": ("Cuidados_Especiales", "id_cuidado", "x.nombre"),
     "id_mascota": ("Mascota", "id_mascota", "CONCAT(x.nombre,' (',x.codigo,')')"),
+    "id_accesorio": ("Accesorio", "id_accesorio", "x.nombre"),
 }
 ENUMS = {
     "tipo_donante": ["PERSONA", "INSTITUCION"],
     "sexo": ["Macho", "Hembra"],
     "rol": ["ADMIN", "OPERADOR"],
     "activo": ["Sí", "No"],
+    "fuente": ["DONACION", "EVENTO", "ADOPCION", "OTRO"],
 }
+
+# Días que la mascota lleva (o estuvo) en el albergue y lo que se gastó en ella (parte contable)
+SQL_DIAS_MASCOTA = "(DATEDIFF(LEAST(COALESCE(t.fecha_salida, CURDATE()), CURDATE()), t.fecha_ingreso) + 1)"
+SQL_COSTO_DIA = ("(SELECT c.alimento_dia + c.veterinaria_dia + c.higiene_dia FROM Costo_Especie c "
+                 "WHERE c.id_especie = t.id_especie)")
 
 
 def titulo_columna(etiqueta):
@@ -138,7 +131,10 @@ MODULOS = {
             F("fecha_ingreso", "Fecha de ingreso (DD/MM/AAAA)", "fecha", hoy=True, no_futura=True),
             F("fecha_salida", "Fecha de salida (DD/MM/AAAA)", "fecha", req=False),
         ],
-        extras=[("edad", "Edad (años)", "TIMESTAMPDIFF(YEAR, t.fecha_nacimiento, CURDATE())")],
+        extras=[("edad", "Edad (años)", "TIMESTAMPDIFF(YEAR, t.fecha_nacimiento, CURDATE())"),
+                ("dias", "Días", SQL_DIAS_MASCOTA),
+                ("gasto", "Gasto (Bs)", f"ROUND({SQL_DIAS_MASCOTA} * {SQL_COSTO_DIA}, 2)")],
+        acciones=[("🐾  Ver el gasto de cada mascota (desde que entró hasta que salió)", "gasto_por_mascota")],
     ),
     "Consumo por mascota": dict(
         tabla="Beneficiario", pk="cod_beneficiario", col_codigo="cod_beneficiario", prefijo="BEN", icono="🍽",
@@ -222,6 +218,78 @@ MODULOS = {
             F("activo", "¿Está activo?", "bool", default="Sí"),
         ],
     ),
+    # ------------------------------------------------------------------
+    # Parte contable
+    # ------------------------------------------------------------------
+    "Ventas de accesorios": dict(
+        tabla="Venta", pk="id_venta", prefijo="VEN", icono="🛒",
+        buscar=["codigo", "id_accesorio"],
+        ayuda="Cada venta descuenta el stock del accesorio. Si dejas el precio vacío se usa el precio de venta del "
+              "accesorio. Si borras una venta, las unidades vuelven al stock.",
+        campos=[
+            F("fecha", "Fecha (DD/MM/AAAA)", "fecha", hoy=True, no_futura=True),
+            F("id_accesorio", "Accesorio", "fk"),
+            F("cantidad", "Cantidad (unidades)", "entero", max=5),
+            F("precio_unitario", "Precio unitario (vacío = el del accesorio)", "decimal+", req=False),
+        ],
+        extras=[("total", "Total (Bs)", "ROUND(t.cantidad * t.precio_unitario, 2)"),
+                ("ganancia", "Ganancia (Bs)", "ROUND(t.cantidad * (t.precio_unitario - t.costo_unitario), 2)")],
+    ),
+    "Ingresos": dict(
+        tabla="Ingreso", pk="id_ingreso", prefijo="ING", icono="💰",
+        buscar=["codigo", "detalle", "fuente"],
+        ayuda="Dinero que recibe el albergue: donaciones en efectivo, eventos, cuotas de adopción y otros. "
+              "Las ventas de accesorios se registran aparte. Las donaciones de alimento NO son ingreso: "
+              "entran al inventario.",
+        campos=[
+            F("fecha", "Fecha (DD/MM/AAAA)", "fecha", hoy=True, no_futura=True),
+            F("fuente", "Fuente del ingreso", "enum"),
+            F("detalle", "Detalle (ej. Feria de adopción)", valida="con_letra", max=150, min=2),
+            F("monto", "Monto (Bs)", "decimal+"),
+            F("id_donante", "Donante (si es donación)", "fk", req=False),
+            F("id_mascota", "Mascota (si es adopción)", "fk", req=False),
+        ],
+    ),
+    "Gastos": dict(
+        tabla="Gasto", pk="id_gasto", prefijo="GAS", icono="🧾",
+        buscar=["codigo", "concepto"],
+        ayuda="Lo que el albergue paga para funcionar: alquiler, luz, agua, gas, internet, publicidad, "
+              "veterinario externo, material de escritorio...",
+        campos=[
+            F("fecha", "Fecha (DD/MM/AAAA)", "fecha", hoy=True, no_futura=True),
+            F("concepto", "Concepto", valida="con_letra", max=150, min=2),
+            F("monto", "Monto (Bs)", "decimal+"),
+            F("observacion", "Observación", req=False, max=200),
+        ],
+    ),
+    "Accesorios": dict(
+        tabla="Accesorio", pk="id_accesorio", prefijo="ACC", icono="🎀",
+        buscar=["codigo", "nombre"],
+        ayuda="Accesorios que el albergue vende. Precio de venta = costo + margen de ganancia. "
+              "El stock baja solo con cada venta; para reponerlo, edita el accesorio y escribe el stock nuevo.",
+        campos=[
+            F("nombre", "Nombre del accesorio", valida="con_letra", max=100, min=2),
+            F("costo_unitario", "Costo unitario (Bs)", "decimal+"),
+            F("precio_venta", "Precio de venta (Bs)", "decimal+"),
+            F("stock", "Stock (unidades)", "entero", default="0", max=6),
+        ],
+        extras=[("margen", "Margen (Bs)", "t.precio_venta - t.costo_unitario")],
+    ),
+    "Costo diario por especie": dict(
+        tabla="Costo_Especie", pk="id_costo", prefijo="CES", icono="🥣",
+        buscar=["codigo", "id_especie"],
+        ayuda="Lo que cuesta cuidar UN animal durante UN día. Con estos valores se calcula lo gastado en cada mascota. "
+              "Plan contable: perro Bs 7,62 (6,12 + 1,00 + 0,50) y gato Bs 3,52 (1,92 + 0,80 + 0,80).",
+        campos=[
+            F("id_especie", "Especie", "fk"),
+            F("alimento_dia", "Alimento (Bs por día)", "decimal"),
+            F("veterinaria_dia", "Veterinaria e insumos (Bs por día)", "decimal"),
+            F("higiene_dia", "Higiene (Bs por día)", "decimal"),
+            F("detalle", "Detalle", req=False, max=150),
+        ],
+        extras=[("total", "Costo de un día (Bs)", "t.alimento_dia + t.veterinaria_dia + t.higiene_dia")],
+        acciones=[("📋  Cargar los valores del plan contable (perro y gato)", "cargar_costos_plan")],
+    ),
 }
 
 # Productos con su existencia vigente (sin contar lotes vencidos)
@@ -246,101 +314,10 @@ CONCEPTOS_SALIDA = ["Alimentación de mascotas", "Atención veterinaria", "Entre
 # ----------------------------------------------------------------------
 # Utilidades generales
 # ----------------------------------------------------------------------
-def siguiente_codigo(cur, tabla, columna, prefijo):
-    """Código automático: PRD-0001, PRD-0002..."""
-    cur.execute(f"SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(`{columna}`,'-',-1) AS UNSIGNED)),0)+1 "
-                f"FROM `{tabla}`")
-    return f"{prefijo}-{int(cur.fetchone()[0]):04d}"
-
-
-def texto_error(e):
-    n = getattr(e, "errno", None)
-    msg = getattr(e, "msg", str(e))
-    if n == 1062:
-        return "Ya existe un registro con esos datos (nombre o código repetido)."
-    if n == 1451:
-        return "No se puede eliminar: este registro se usa en otras partes del sistema."
-    if n == 1452:
-        return "Uno de los datos elegidos ya no existe. Actualiza la lista e inténtalo otra vez."
-    if n == 1406:
-        return "Uno de los textos es demasiado largo. Acórtalo e inténtalo otra vez."
-    if n in (1264, 1690):
-        return "Una cantidad es demasiado grande para guardarse."
-    if n == 1292:
-        return "Una fecha no es válida. Usa el formato DD/MM/AAAA con una fecha que exista."
-    if n in (3819, 4025):
-        for regla, texto in V.MENSAJES_REGLAS.items():
-            if f"`{regla}`" in msg or f"'{regla}'" in msg:
-                return texto
-        if "_rango" in msg:
-            return f"Las fechas deben estar entre {V.FECHA_MIN.year} y {V.FECHA_MAX.year}."
-        return "Algún valor no cumple las reglas (cantidades o fechas incorrectas)."
-    if n == 1644:
-        return msg
-    return str(e)
-
-
-def mezclar(c1, c2, t):
-    a = [int(c1[i:i + 2], 16) for i in (1, 3, 5)]
-    b = [int(c2[i:i + 2], 16) for i in (1, 3, 5)]
-    return "#%02x%02x%02x" % tuple(int(x + (y - x) * t) for x, y in zip(a, b))
-
-
-def boton(parent, texto, comando, bg=VERDE, fg=BLANCO, padx=16, pady=8, size=10):
-    b = tk.Button(parent, text=texto, command=comando, bg=bg, fg=fg,
-                  activebackground=mezclar(bg, NEGRO, .18), activeforeground=fg,
-                  relief="flat", bd=0, cursor="hand2", padx=padx, pady=pady,
-                  font=(FUENTE, size, "bold"), disabledforeground="#DDDDDD")
-    b.bind("<Enter>", lambda e: b["state"] == "normal" and b.configure(bg=mezclar(bg, NEGRO, .12)))
-    b.bind("<Leave>", lambda e: b["state"] == "normal" and b.configure(bg=bg))
-    return b
-
-
-class Accion(tk.Frame):
-    """Botón grande con icono, título y una línea que explica para qué sirve."""
-
-    def __init__(self, parent, icono, titulo, descripcion, comando, color):
-        super().__init__(parent, bg=BLANCO, cursor="hand2",
-                         highlightbackground=BORDE, highlightthickness=1)
-        self.comando = comando
-        self.tinte = mezclar(color, BLANCO, .82)
-        self.normal = BLANCO
-        tk.Label(self, text=icono, bg=BLANCO, fg=color,
-                 font=(FUENTE_EMOJI, 16), width=2).pack(side="left", padx=(6, 0), pady=8)
-        caja = tk.Frame(self, bg=BLANCO)
-        caja.pack(side="left", fill="x", expand=True, padx=(2, 8), pady=5)
-        tk.Label(caja, text=titulo, bg=BLANCO, fg=NEGRO, anchor="w", justify="left",
-                 wraplength=185, font=(FUENTE, 10, "bold")).pack(fill="x")
-        tk.Label(caja, text=descripcion, bg=BLANCO, fg=GRIS, anchor="w", justify="left",
-                 wraplength=185, font=(FUENTE, 8)).pack(fill="x")
-        for w in self.winfo_children():
-            self._enlazar(w)
-
-    def _enlazar(self, w):
-        w.bind("<Button-1>", lambda e: self.comando())
-        w.bind("<Enter>", lambda e: self._fondo(self.tinte))
-        w.bind("<Leave>", lambda e: self._fondo(self.normal))
-        for h in w.winfo_children():
-            self._enlazar(h)
-
-    def _fondo(self, color):
-        self.configure(bg=color)
-        for w in self._todos(self):
-            try:
-                w.configure(bg=color)
-            except tk.TclError:
-                pass
-
-    def _todos(self, w):
-        for h in w.winfo_children():
-            yield h
-            yield from self._todos(h)
-
-
 # ----------------------------------------------------------------------
 # Aplicación
 # ----------------------------------------------------------------------
-class PeluchinApp:
+class PeluchinApp(PantallasContables):
     def __init__(self, root):
         self.root = root
         self.root.title("Albergue de Mascotas Peluchin | Inventario y Suministros")
@@ -389,6 +366,8 @@ class PeluchinApp:
             w.destroy()
         for tecla in ("<Left>", "<Right>"):      # las usa la pantalla «Cálculo de las alertas»
             self.root.unbind(tecla)
+        for ev in ("<MouseWheel>", "<Button-4>", "<Button-5>"):     # áreas con desplazamiento
+            self.root.unbind_all(ev)
 
     def opciones(self, sql, params=(), vacio=False):
         """Lista 'id - texto' para los desplegables."""
@@ -593,6 +572,7 @@ class PeluchinApp:
             return
         self.usuario = datos
         self.inicio()
+        self.contable_lista()          # avisa si falta ejecutar completar_base.py (parte contable)
 
     def cerrar_sesion(self):
         self.usuario = None
@@ -739,6 +719,7 @@ class PeluchinApp:
         boton(pie, "🚨  ALERTAS: STOCK BAJO Y VENCIMIENTOS", self.alertas, bg=ROJO, pady=10).pack(side="left", padx=4)
         boton(pie, "📐  CÁLCULO DE LAS ALERTAS", self.calculo_alertas, bg="#7C4DC4", pady=10).pack(side="left", padx=4)
         boton(pie, "📊  RESUMEN GENERAL", self.resumen, bg=NEGRO, pady=10).pack(side="left", padx=4)
+        boton(pie, "💰  PARTE CONTABLE", self.parte_contable, bg="#4B2E83", pady=10).pack(side="left", padx=4)
 
     def abrir(self, destino):
         if destino == "Usuarios" and self.usuario["rol"] != "ADMIN":
@@ -756,6 +737,7 @@ class PeluchinApp:
             self.historial()
 
     def pantalla_modulo(self, titulo, ayuda="", icono=""):
+        self.titulo_pantalla, self.ayuda_pantalla = titulo, ayuda
         self.root.configure(bg=FONDO)
         self.barra_superior(f"{icono}  {titulo}".strip(), "Sistema de Inventario y Suministros", True)
         if ayuda:
@@ -845,12 +827,15 @@ class PeluchinApp:
         for f in campos_def:
             nombre_col = titulo_columna(f["etiqueta"]).upper()
             tv.heading(f["campo"], text=nombre_col)
-            tv.column(f["campo"], width=max(120, len(nombre_col) * 10 + 28), anchor="w")
+            tv.column(f["campo"], width=max(110, len(nombre_col) * 9 + 24), anchor="w")
         for nombre, titulo, _ in extras:
             tv.heading(nombre, text=titulo.upper())
-            tv.column(nombre, width=100, anchor="center")
+            tv.column(nombre, width=max(90, len(titulo) * 9 + 14), anchor="center")
         tv.tag_configure("par", background=BLANCO)
         tv.tag_configure("impar", background="#FFF4E5")
+        xsb = ttk.Scrollbar(caja, orient="horizontal", command=tv.xview)   # si hay muchas columnas
+        tv.configure(xscrollcommand=xsb.set)
+        xsb.pack(side="bottom", fill="x")
         sb.pack(side="right", fill="y")
         tv.pack(side="left", fill="both", expand=True)
 
@@ -1045,6 +1030,12 @@ class PeluchinApp:
                 if tabla == "Cuidados_Especiales" and valores["fecha_inicio"] and valores["fecha_fin"] \
                         and valores["fecha_fin"] < valores["fecha_inicio"]:
                     raise ValueError("La fecha de fin no puede ser anterior a la de inicio.")
+                if tabla == "Accesorio" and valores["precio_venta"] < valores["costo_unitario"]:
+                    raise ValueError("El precio de venta no puede ser menor que el costo.")
+                if tabla == "Ingreso" and valores["fuente"] == "ADOPCION" and valores["id_mascota"] is None:
+                    raise ValueError("Una cuota de adopción debe indicar la mascota adoptada.")
+                if tabla == "Venta" and int(valores["cantidad"]) <= 0:
+                    raise ValueError("La cantidad debe ser mayor que cero.")
                 if (tabla == "Usuario" and estado["id"] is not None
                         and str(estado["id"]) == str(self.usuario["id"]) and valores["activo"] == 0):
                     raise ValueError("No puedes desactivar tu propia cuenta.")
@@ -1123,9 +1114,18 @@ class PeluchinApp:
         boton(barra, "💾  GUARDAR", guardar, bg=VERDE).pack(side="left", padx=(0, 6))
         boton(barra, "🆕  NUEVO / LIMPIAR", limpiar_form, bg=AZUL).pack(side="left", padx=6)
         boton(barra, "🗑  ELIMINAR", eliminar, bg=ROJO).pack(side="left", padx=6)
-        boton(barra, "🔄  ACTUALIZAR LISTA", cargar, bg=GRIS).pack(side="left", padx=6)
+        boton(barra, "🔄  ACTUALIZAR", cargar, bg=GRIS).pack(side="left", padx=6)
+        self.botones_descarga(barra, lambda: self.spec_treeview(
+            clave, tv, m["ayuda"], f"Búsqueda: «{buscar.get().strip()}»" if buscar.get().strip() else "Lista completa",
+            total=self.total_lista(clave)), lado="left", size=10)
+        if m.get("acciones"):
+            fila_acc = tk.Frame(cont, bg=FONDO)
+            fila_acc.pack(fill="x", padx=20, pady=(0, 2))
+            for texto_acc, metodo in m["acciones"]:
+                boton(fila_acc, texto_acc, lambda mt=metodo: getattr(self, mt)(al_terminar=cargar),
+                      bg=MORADO, size=9, pady=5).pack(side="left", padx=(0, 6))
         zona = tk.Frame(barra, bg=FONDO)
-        zona.pack(side="left", padx=(30, 0))
+        zona.pack(side="left", padx=(20, 0))
         tk.Label(zona, text="🔎 Buscar:", bg=FONDO, fg=TEXTO, font=(FUENTE, 10, "bold")).grid(row=0, column=0, padx=(0, 4))
         ttk.Entry(zona, textvariable=buscar, width=30).grid(row=0, column=1, sticky="w")
         lbl_busqueda = tk.Label(zona, text=texto_busqueda, bg=FONDO, fg=GRIS, font=(FUENTE, 8, "italic"))
@@ -1441,8 +1441,14 @@ class PeluchinApp:
     # Consultas
     # ------------------------------------------------------------------
     def tabla_consulta(self, sql, encabezados, col_estado=None, anchos=None):
+        arriba = tk.Frame(self.area, bg=FONDO)          # botones para descargar en PDF y Excel
+        arriba.pack(fill="x", padx=20, pady=(10, 0))
+        lbl_total = tk.Label(arriba, text="", bg=FONDO, fg=GRIS, font=(FUENTE, 9))
+        lbl_total.pack(side="left")
+        titulo, ayuda = self.titulo_pantalla, self.ayuda_pantalla
+        self.botones_descarga(arriba, lambda: self.spec_treeview(titulo, tv, ayuda, col_estado=col_estado))
         caja = tk.Frame(self.area, bg=BLANCO, highlightbackground=BORDE, highlightthickness=1)
-        caja.pack(fill="both", expand=True, padx=20, pady=12)
+        caja.pack(fill="both", expand=True, padx=20, pady=(4, 12))
         tv = ttk.Treeview(caja, columns=encabezados, show="headings")
         sb = ttk.Scrollbar(caja, orient="vertical", command=tv.yview)
         tv.configure(yscrollcommand=sb.set)
@@ -1467,11 +1473,13 @@ class PeluchinApp:
                     etiqueta = vals[col_estado] if col_estado is not None else None
                     tag = etiqueta if etiqueta in tags else ("par" if n % 2 == 0 else "impar")
                     tv.insert("", "end", values=vals, tags=(tag,))
+                lbl_total.configure(text=f"{len(tv.get_children())} registro(s)")
             except Exception as e:
                 messagebox.showerror("Consulta", texto_error(e))
             finally:
                 cur.close()
                 cn.close()
+        self.tv_consulta = tv
 
     def leyenda(self, texto):
         tk.Label(self.area, text=texto, bg=FONDO, fg=GRIS, font=(FUENTE, 9)).pack(pady=(0, 8))
@@ -1480,27 +1488,7 @@ class PeluchinApp:
         self.limpiar()
         self.pantalla_modulo("Existencias", "Cuánto hay de cada producto. «Vigente» es lo que se puede usar; "
                                             "«Vencido» es lo que ya no sirve. Las filas en color necesitan atención.", "📋")
-        self.tabla_consulta("""
-            SELECT z.*, CASE WHEN z.vigente<=0 THEN 'SIN STOCK'
-                             WHEN z.stock_minimo>0 AND z.vigente<=z.stock_minimo THEN 'STOCK BAJO'
-                             ELSE 'OK' END AS estado
-            FROM (
-              SELECT p.codigo, p.nombre, c.nombre AS categoria, COALESCE(e.nombre,'Todas') AS especie,
-                     u.abreviatura, COALESCE(i.stock_actual,0) AS stock_total,
-                     COALESCE(SUM(CASE WHEN l.fecha_vencimiento IS NULL OR l.fecha_vencimiento>=CURDATE()
-                                       THEN l.cantidad_actual END),0) AS vigente,
-                     COALESCE(SUM(CASE WHEN l.fecha_vencimiento<CURDATE() THEN l.cantidad_actual END),0) AS vencido,
-                     COALESCE(i.stock_minimo,0) AS stock_minimo
-              FROM Producto p
-              JOIN Categoria c ON c.id_categoria=p.id_categoria
-              JOIN Unidad_Medida u ON u.id_unidad=p.id_unidad
-              LEFT JOIN Especie e ON e.id_especie=p.id_especie
-              LEFT JOIN Inventario i ON i.id_producto=p.id_producto
-              LEFT JOIN Lote l ON l.id_producto=p.id_producto
-              GROUP BY p.id_producto, p.codigo, p.nombre, c.nombre, e.nombre, u.abreviatura,
-                       i.stock_actual, i.stock_minimo
-            ) z ORDER BY z.nombre
-        """, ["CÓDIGO", "PRODUCTO", "CATEGORÍA", "ESPECIE", "UNIDAD", "STOCK TOTAL", "VIGENTE", "VENCIDO",
+        self.tabla_consulta(K.SQL_EXISTENCIAS, ["CÓDIGO", "PRODUCTO", "CATEGORÍA", "ESPECIE", "UNIDAD", "STOCK TOTAL", "VIGENTE", "VENCIDO",
               "STOCK MÍNIMO", "ESTADO"], col_estado=9, anchos={"PRODUCTO": 190})
 
     def lotes(self):
@@ -1639,6 +1627,18 @@ class PeluchinApp:
             cur.close()
             cn.close()
 
+    def pdf_calculo_alertas(self, pasos):
+        if not pasos.pasos:
+            messagebox.showinfo("Cálculo de las alertas", "Primero presiona «Resolver paso a paso».")
+            return
+
+        def crear(ruta):
+            r = Reporte("Cálculo de las alertas", "Modelo matemático paso a paso", usuario=self.nombre_usuario())
+            r.formula("F = I + E − D     ·     A = 1 si m > 0 y F − X ≤ m     ·     V = 1 si q > 0 y (fv − t) ≤ k")
+            pasos.exportar(r)
+            r.guardar(ruta)
+        guardar_archivo(crear, "Calculo de las alertas", "pdf", self.root)
+
     def calculo_alertas(self):
         self.limpiar()
         self.pantalla_modulo("Cálculo de las alertas", "", "📐")
@@ -1677,7 +1677,7 @@ class PeluchinApp:
         sb.pack(side="right", fill="y")
         tv.pack(side="left", fill="both", expand=True)
 
-        pasos = CA.PasoAPaso(cuerpo, self.root, boton)
+        pasos = CA.PasoAPaso(cuerpo, self.root, boton, al_imprimir=self.pdf_calculo_alertas)
 
         def cargar_lista():
             hoy, filas = self.datos_alertas(date.today().isoformat())
@@ -1744,41 +1744,6 @@ class PeluchinApp:
             fill="x", padx=12, pady=(0, 10))
         cargar_lista()
         self.pantalla = dict(desde=e_desde, lista=tv, resolver=resolver, pasos=pasos)
-
-    def resumen(self):
-        self.limpiar()
-        self.pantalla_modulo("Resumen general", "Un vistazo rápido a los números del albergue.", "📊")
-        cn = self.db()
-        if not cn:
-            return
-        cur = cn.cursor()
-        consultas = [
-            ("Productos registrados", "SELECT COUNT(*) FROM Producto", NARANJA),
-            ("Mascotas en el albergue", "SELECT COUNT(*) FROM Mascota WHERE fecha_salida IS NULL", CELESTE),
-            ("Donaciones recibidas", "SELECT COUNT(*) FROM Donacion", ROSA),
-            ("Cuidados especiales activos",
-             "SELECT COUNT(*) FROM Cuidados_Especiales WHERE fecha_fin IS NULL OR fecha_fin>=CURDATE()", VERDE),
-            ("Lotes con existencia vigente",
-             "SELECT COUNT(*) FROM Lote WHERE cantidad_actual>0 AND (fecha_vencimiento IS NULL OR fecha_vencimiento>=CURDATE())",
-             NARANJA),
-            ("Movimientos registrados", "SELECT COUNT(*) FROM Movimiento", AZUL),
-        ]
-        caja = tk.Frame(self.area, bg=FONDO)
-        caja.pack(fill="x", padx=30, pady=25)
-        try:
-            for c in range(3):
-                caja.grid_columnconfigure(c, weight=1, uniform="r")
-            for i, (titulo, sql, color) in enumerate(consultas):
-                cur.execute(sql)
-                valor = cur.fetchone()[0]
-                tarjeta = tk.Frame(caja, bg=BLANCO, highlightbackground=BORDE, highlightthickness=1)
-                tarjeta.grid(row=i // 3, column=i % 3, padx=10, pady=10, sticky="nsew")
-                tk.Frame(tarjeta, bg=color, height=6).pack(fill="x")
-                tk.Label(tarjeta, text=str(valor), bg=BLANCO, fg=NEGRO, font=(FUENTE, 32, "bold")).pack(pady=(16, 0))
-                tk.Label(tarjeta, text=titulo, bg=BLANCO, fg=GRIS, font=(FUENTE, 11)).pack(pady=(0, 18))
-        finally:
-            cur.close()
-            cn.close()
 
 
 if __name__ == "__main__":

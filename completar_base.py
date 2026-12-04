@@ -36,7 +36,7 @@ cur.execute("SHOW FULL TABLES WHERE Table_type = 'BASE TABLE'")
 tablas = [t[0] for t in cur.fetchall()]
 print("Nota: si la base ya existía, las reglas nuevas (CHECK) no se agregan a las tablas")
 print("      existentes. Para eso ejecuta:  py aplicar_restricciones.py")
-print("Tablas en la base:", len(tablas), "(deben ser 17)")
+print("Tablas en la base:", len(tablas), "(deben ser 22: 17 del inventario y 5 de la parte contable)")
 for t in sorted(tablas):
     print(" -", t)
 cur.close()

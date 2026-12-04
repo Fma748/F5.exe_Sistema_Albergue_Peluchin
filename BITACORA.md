@@ -109,7 +109,33 @@
 
 ### **Corrección Base de Datos y Diagrama E-R**
 - Se elimino la tabla V_Mascotas
-- Se modifico la en base al diagrama E-R
-- Cambio de formato de fecha AAAA/MM/DD a DD/MM/AAA
-- Creación de botón calendario   
+- Se modifico la en base al diagrama E-R  
 
+
+---
+
+## **TRABAJO COLABORATIVO — 03/12/2026**
+
+### **Parte contable básica**
+- 5 tablas nuevas en el script principal: Costo_Especie, Accesorio, Venta, Ingreso y Gasto (22 tablas en total)
+- Triggers de Venta: completan el precio y el costo, no dejan vender más del stock y lo descuentan (al borrar una venta, el stock vuelve)
+- Botón «PARTE CONTABLE» al pie del inicio (las columnas de Inventario, Mascotas, Donaciones y Listas quedan igual)
+- Registros: ventas de accesorios, ingresos, gastos, accesorios y costo diario por especie
+
+### **Reportes**
+- Gasto por mascota: lo gastado en cada una desde que entró hasta que salió (días × costo de un día de su especie) y ficha de cada mascota
+- Ventas, ingresos y gastos: lo vendido, lo ganado, lo gastado y el resultado de un período
+- Reporte del inventario: existencias, productos con stock bajo y lotes por vencer
+- Gráficas de barras, dona y líneas en los reportes y en el Resumen general; gráficas del «Cálculo de las alertas» con escala y zonas de alerta
+- En Mascotas se ven los días en el albergue y el gasto de cada una
+
+### **Descarga en PDF y Excel**
+- Botones PDF y EXCEL en las listas, consultas, reportes y Resumen general (Excel .xlsx o CSV)
+- El PDF lleva logo, fecha, usuario, número de página, tablas con totales y las gráficas
+- «Cálculo de las alertas» se descarga en PDF con todos sus pasos
+- Dependencias nuevas: reportlab y openpyxl (tkcalendar se agregó a requirements.txt)
+
+### **Datos de prueba**
+- Archivo Base_de_Datos/datos_prueba.sql con sentencias INSERT para todas las tablas menos Usuario
+- Fechas relativas a hoy para que siempre cumplan las reglas y haya alertas para revisar
+- Script cargar_datos.py para cargarlos en una base vacía

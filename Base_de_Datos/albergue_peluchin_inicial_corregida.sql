@@ -9,6 +9,8 @@
 --   * Lote ya no tiene id_donacion
 --   * Detalle_Movimiento tiene concepto y destinatario
 --   * Se elimina la tabla Entrega (todo se maneja en Movimiento)
+-- Cambios 03/12/2026 (parte contable):
+--   * Tablas nuevas: Costo_Especie, Accesorio, Venta, Ingreso y Gasto
 -- Cambios 26/11/2026 (validaciones):
 --   * Nombres: no pueden ser solo numeros (minimo 2 caracteres y una letra)
 --   * Nombres de mascota, especie, raza y nombre completo de usuario: solo letras
@@ -364,6 +366,87 @@ CREATE TABLE Beneficiario (
     INDEX idx_beneficiario_fecha (fecha)
 );
 
+-- =====================================================
+-- PARTE CONTABLE (03/12/2026)
+-- Lo basico del Plan de Negocios: cuanto cuesta cada mascota,
+-- lo que se vende, lo que se recibe y lo que se gasta.
+-- =====================================================
+
+-- Costo de cuidar UN animal durante UN dia, por especie (Bs)
+CREATE TABLE Costo_Especie (
+    id_costo        INT AUTO_INCREMENT PRIMARY KEY,
+    codigo          VARCHAR(20) NOT NULL UNIQUE,
+    id_especie      INT NOT NULL UNIQUE,
+    alimento_dia    DECIMAL(8,2) NOT NULL,      -- alimento de un dia
+    veterinaria_dia DECIMAL(8,2) NOT NULL,      -- vacunas y desparasitacion prorrateadas
+    higiene_dia     DECIMAL(8,2) NOT NULL,      -- desinfectante, bolsas, arena...
+    detalle         VARCHAR(150),
+    FOREIGN KEY (id_especie) REFERENCES Especie(id_especie),
+    CHECK (alimento_dia >= 0 AND veterinaria_dia >= 0 AND higiene_dia >= 0)
+);
+
+-- Accesorios que el albergue vende (precio de venta = costo + margen)
+CREATE TABLE Accesorio (
+    id_accesorio   INT AUTO_INCREMENT PRIMARY KEY,
+    codigo         VARCHAR(20) NOT NULL UNIQUE,
+    nombre         VARCHAR(100) NOT NULL UNIQUE,
+    costo_unitario DECIMAL(10,2) NOT NULL,
+    precio_venta   DECIMAL(10,2) NOT NULL,
+    stock          INT NOT NULL DEFAULT 0,
+    CHECK (costo_unitario > 0),
+    CHECK (precio_venta >= costo_unitario),
+    CHECK (stock >= 0),
+    CHECK (nombre REGEXP '[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]' AND CHAR_LENGTH(TRIM(nombre)) >= 2)
+);
+
+-- Ventas de accesorios (el precio y el costo los completa el trigger y descuenta el stock)
+CREATE TABLE Venta (
+    id_venta        INT AUTO_INCREMENT PRIMARY KEY,
+    codigo          VARCHAR(20) NOT NULL UNIQUE,
+    fecha           DATE NOT NULL,
+    id_accesorio    INT NOT NULL,
+    cantidad        INT NOT NULL,
+    precio_unitario DECIMAL(10,2) NULL,
+    costo_unitario  DECIMAL(10,2) NULL,
+    FOREIGN KEY (id_accesorio) REFERENCES Accesorio(id_accesorio),
+    CHECK (cantidad > 0),
+    CHECK (precio_unitario IS NULL OR precio_unitario > 0),
+    CHECK (fecha BETWEEN '1990-01-01' AND '2099-12-31'),
+    INDEX idx_venta_fecha (fecha)
+);
+
+-- Dinero que recibe el albergue (las donaciones de alimento NO: entran al inventario)
+CREATE TABLE Ingreso (
+    id_ingreso INT AUTO_INCREMENT PRIMARY KEY,
+    codigo     VARCHAR(20) NOT NULL UNIQUE,
+    fecha      DATE NOT NULL,
+    fuente     ENUM('DONACION','EVENTO','ADOPCION','OTRO') NOT NULL,
+    detalle    VARCHAR(150) NOT NULL,
+    monto      DECIMAL(10,2) NOT NULL,
+    id_donante INT NULL,
+    id_mascota INT NULL,
+    FOREIGN KEY (id_donante) REFERENCES Donante(id_donante),
+    FOREIGN KEY (id_mascota) REFERENCES Mascota(id_mascota),
+    CHECK (monto > 0),
+    CHECK (detalle REGEXP '[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]' AND CHAR_LENGTH(TRIM(detalle)) >= 2),
+    CHECK (fecha BETWEEN '1990-01-01' AND '2099-12-31'),
+    INDEX idx_ingreso_fecha (fecha)
+);
+
+-- Gastos del albergue: alquiler, luz, agua, internet, veterinario externo...
+CREATE TABLE Gasto (
+    id_gasto    INT AUTO_INCREMENT PRIMARY KEY,
+    codigo      VARCHAR(20) NOT NULL UNIQUE,
+    fecha       DATE NOT NULL,
+    concepto    VARCHAR(150) NOT NULL,
+    monto       DECIMAL(10,2) NOT NULL,
+    observacion VARCHAR(200),
+    CHECK (monto > 0),
+    CHECK (concepto REGEXP '[a-zA-ZáéíóúÁÉÍÓÚñÑüÜ]' AND CHAR_LENGTH(TRIM(concepto)) >= 2),
+    CHECK (fecha BETWEEN '1990-01-01' AND '2099-12-31'),
+    INDEX idx_gasto_fecha (fecha)
+);
+
 -- -----------------------------------------------------
 -- Vista: mascota con su edad calculada
 -- -----------------------------------------------------
@@ -391,6 +474,15 @@ DROP TRIGGER IF EXISTS trg_beneficiario_ins;
 DROP TRIGGER IF EXISTS trg_beneficiario_upd;
 DROP TRIGGER IF EXISTS trg_mascota_cuidado_ins;
 DROP TRIGGER IF EXISTS trg_mascota_cuidado_upd;
+DROP TRIGGER IF EXISTS trg_venta_ins;
+DROP TRIGGER IF EXISTS trg_venta_stock_ins;
+DROP TRIGGER IF EXISTS trg_venta_upd;
+DROP TRIGGER IF EXISTS trg_venta_stock_upd;
+DROP TRIGGER IF EXISTS trg_venta_stock_del;
+DROP TRIGGER IF EXISTS trg_ingreso_ins;
+DROP TRIGGER IF EXISTS trg_ingreso_upd;
+DROP TRIGGER IF EXISTS trg_gasto_ins;
+DROP TRIGGER IF EXISTS trg_gasto_upd;
 DROP PROCEDURE IF EXISTS validar_no_futura;
 DROP PROCEDURE IF EXISTS validar_estadia;
 DROP PROCEDURE IF EXISTS validar_mascota;
@@ -543,6 +635,92 @@ FOR EACH ROW
 BEGIN
     CALL validar_no_futura(NEW.fecha_registro, 'La fecha de inscripcion no puede ser una fecha futura');
     CALL validar_estadia(NEW.id_mascota, NEW.fecha_registro, 'La fecha de inscripcion');
+END//
+
+-- ---------------- Parte contable ----------------
+-- Venta: completa precio y costo del accesorio, controla el stock y lo descuenta
+CREATE TRIGGER trg_venta_ins BEFORE INSERT ON Venta
+FOR EACH ROW
+BEGIN
+    DECLARE v_stock INT;
+    DECLARE v_precio DECIMAL(10,2);
+    DECLARE v_costo DECIMAL(10,2);
+    CALL validar_no_futura(NEW.fecha, 'La fecha de la venta no puede ser una fecha futura');
+    SELECT stock, precio_venta, costo_unitario INTO v_stock, v_precio, v_costo
+    FROM Accesorio WHERE id_accesorio = NEW.id_accesorio;
+    IF v_stock < NEW.cantidad THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No hay stock suficiente de ese accesorio';
+    END IF;
+    IF NEW.precio_unitario IS NULL THEN
+        SET NEW.precio_unitario = v_precio;
+    END IF;
+    SET NEW.costo_unitario = v_costo;
+END//
+
+CREATE TRIGGER trg_venta_stock_ins AFTER INSERT ON Venta
+FOR EACH ROW
+BEGIN
+    UPDATE Accesorio SET stock = stock - NEW.cantidad WHERE id_accesorio = NEW.id_accesorio;
+END//
+
+CREATE TRIGGER trg_venta_upd BEFORE UPDATE ON Venta
+FOR EACH ROW
+BEGIN
+    DECLARE v_stock INT;
+    DECLARE v_precio DECIMAL(10,2);
+    DECLARE v_costo DECIMAL(10,2);
+    CALL validar_no_futura(NEW.fecha, 'La fecha de la venta no puede ser una fecha futura');
+    SELECT stock, precio_venta, costo_unitario INTO v_stock, v_precio, v_costo
+    FROM Accesorio WHERE id_accesorio = NEW.id_accesorio;
+    IF NEW.id_accesorio = OLD.id_accesorio THEN
+        SET v_stock = v_stock + OLD.cantidad;
+    ELSE
+        SET NEW.costo_unitario = v_costo;
+    END IF;
+    IF v_stock < NEW.cantidad THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'No hay stock suficiente de ese accesorio';
+    END IF;
+    IF NEW.precio_unitario IS NULL THEN
+        SET NEW.precio_unitario = v_precio;
+    END IF;
+END//
+
+CREATE TRIGGER trg_venta_stock_upd AFTER UPDATE ON Venta
+FOR EACH ROW
+BEGIN
+    UPDATE Accesorio SET stock = stock + OLD.cantidad WHERE id_accesorio = OLD.id_accesorio;
+    UPDATE Accesorio SET stock = stock - NEW.cantidad WHERE id_accesorio = NEW.id_accesorio;
+END//
+
+-- Si se borra una venta, las unidades vuelven al stock
+CREATE TRIGGER trg_venta_stock_del AFTER DELETE ON Venta
+FOR EACH ROW
+BEGIN
+    UPDATE Accesorio SET stock = stock + OLD.cantidad WHERE id_accesorio = OLD.id_accesorio;
+END//
+
+CREATE TRIGGER trg_ingreso_ins BEFORE INSERT ON Ingreso
+FOR EACH ROW
+BEGIN
+    CALL validar_no_futura(NEW.fecha, 'La fecha del ingreso no puede ser una fecha futura');
+END//
+
+CREATE TRIGGER trg_ingreso_upd BEFORE UPDATE ON Ingreso
+FOR EACH ROW
+BEGIN
+    CALL validar_no_futura(NEW.fecha, 'La fecha del ingreso no puede ser una fecha futura');
+END//
+
+CREATE TRIGGER trg_gasto_ins BEFORE INSERT ON Gasto
+FOR EACH ROW
+BEGIN
+    CALL validar_no_futura(NEW.fecha, 'La fecha del gasto no puede ser una fecha futura');
+END//
+
+CREATE TRIGGER trg_gasto_upd BEFORE UPDATE ON Gasto
+FOR EACH ROW
+BEGIN
+    CALL validar_no_futura(NEW.fecha, 'La fecha del gasto no puede ser una fecha futura');
 END//
 
 DELIMITER ;

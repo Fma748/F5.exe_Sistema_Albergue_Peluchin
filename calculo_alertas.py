@@ -14,6 +14,8 @@ resultado coincide con la pantalla «Alertas».
 import tkinter as tk
 from decimal import Decimal
 
+import graficas as G
+
 FUENTE = "Segoe UI"
 NEGRO, FONDO, BLANCO = "#000000", "#FFF8EE", "#FFFFFF"
 NARANJA, VERDE, AZUL, ROJO, GRIS = "#F2994A", "#23874B", "#2563C9", "#C93B3B", "#6B7280"
@@ -58,8 +60,8 @@ def corto(texto, n=16):
 # Panel de pasos (dibujo)
 # ======================================================================
 class PasoAPaso:
-    def __init__(self, padre, root, boton):
-        self.root, self.boton = root, boton
+    def __init__(self, padre, root, boton, al_imprimir=None):
+        self.root, self.boton, self.al_imprimir = root, boton, al_imprimir
         self.pasos, self.paso, self.modelo, self.datos = [], 0, None, None
         der = tk.Frame(padre, bg=FONDO)
         der.pack(side="left", fill="both", expand=True)
@@ -80,8 +82,10 @@ class PasoAPaso:
         self.b_ant = boton(bt, "◀  Anterior", lambda: self.ir(self.paso - 1), bg=AZUL, pady=6)
         self.b_sig = boton(bt, "Siguiente  ▶", lambda: self.ir(self.paso + 1), bg=VERDE, pady=6)
         self.b_fin = boton(bt, "Ver resultado  ⏭", lambda: self.ir(len(self.pasos) - 1), bg=GRIS, size=9, pady=6)
-        self.bases = {self.b_ini: GRIS, self.b_ant: AZUL, self.b_sig: VERDE, self.b_fin: GRIS}
-        for b in (self.b_ini, self.b_ant):
+        self.b_pdf = boton(bt, "🖨  PDF (todos los pasos)", lambda: self.al_imprimir and self.al_imprimir(self),
+                           bg=NEGRO, size=9, pady=6)
+        self.bases = {self.b_ini: GRIS, self.b_ant: AZUL, self.b_sig: VERDE, self.b_fin: GRIS, self.b_pdf: NEGRO}
+        for b in (self.b_ini, self.b_ant, self.b_pdf):
             b.pack(side="left", padx=(0, 6))
         for b in (self.b_fin, self.b_sig):
             b.pack(side="right", padx=(6, 0))
@@ -141,8 +145,28 @@ class PasoAPaso:
         self.dibujar_nav()
         ult = len(self.pasos) - 1
         for b, ok in ((self.b_ini, self.paso > 0), (self.b_ant, self.paso > 0),
-                      (self.b_sig, self.paso < ult), (self.b_fin, self.paso < ult)):
+                      (self.b_sig, self.paso < ult), (self.b_fin, self.paso < ult), (self.b_pdf, True)):
             b.configure(state="normal" if ok else "disabled", bg=self.bases[b] if ok else "#999999")
+
+    def exportar(self, reporte):
+        """Agrega al reporte PDF todos los pasos: el mismo dibujo de la pantalla y su explicación."""
+        d = self.datos
+        reporte.ayuda(f"Período: desde {d['desde']} hasta hoy (t = {d['hoy']}). Productos: "
+                      + ", ".join(p[0] for p in d["productos"]) + f". Aviso de vencimiento: k = {d['k']} días.")
+        original = self.c
+        try:
+            for n, (titulo, dibujo, texto) in enumerate(self.pasos, start=1):
+                reporte.h3(f"Paso {n} de {len(self.pasos)} · {titulo}")
+
+                def pintar(c, dibujo=dibujo):
+                    self.c = c
+                    c.create_rectangle(0, 0, ANCHO, ALTO, fill=BLANCO, outline=BORDE)
+                    dibujo()
+                reporte.grafica(pintar, ANCHO, ALTO, ancho_max=440)
+                reporte.parrafo(texto, "pequeno")
+                reporte.junto(4)
+        finally:
+            self.c = original
 
     def dibujar_nav(self):
         self.nav.delete("all")
@@ -234,8 +258,19 @@ class PasoAPaso:
             c.create_rectangle(x0 + esc(I + E), y2, x0 + esc(D), y2 + 24, fill=ROJO, outline="")
             c.create_text(x0 + esc(D) / 2, y2 + 12, text=f"D = {fmt(D)}  (más de lo disponible)", fill=BLANCO,
                           font=(FUENTE, 9, "bold"))
+        # escala común de las dos barras (marcas «redondas»)
+        marcas, _b, alto_e = G.escala_bonita(0, float(total))
+        y3 = y2 + 30
+        c.create_line(x0, y3, x0 + ancho, y3, fill=GRIS)
+        for mk in marcas:
+            xx = x0 + mk / alto_e * ancho
+            if xx <= x0 + ancho + 1:
+                c.create_line(xx, y - 4, xx, y3 + 3, fill="#ECE4D8", dash=(2, 3))
+                c.create_line(xx, y3, xx, y3 + 4, fill=GRIS)
+                c.create_text(xx, y3 + 6, anchor="n", text=G.eje(mk) if hasattr(G, "eje") else fmt(mk),
+                              font=(FUENTE, 7), fill=GRIS)
         if I + E == 0 and D == 0:
-            c.create_text(x0, y2 + 40, anchor="w", text="Este producto no tuvo existencia ni movimientos.",
+            c.create_text(x0, y2 + 52, anchor="w", text="Este producto no tuvo existencia ni movimientos.",
                           font=(FUENTE, 9), fill=GRIS)
 
     # ------------------------------------------------------------------
@@ -286,9 +321,11 @@ class PasoAPaso:
         c, P, F = self.c, self.datos["productos"], self.modelo["F"]
         c.create_text(20, 22, anchor="w", font=(FUENTE, 16, "bold"), fill=C_F,
                       text=corto("F = (" + ",  ".join(fmt(f) for f in F) + ")", 46))
-        series = [("I", C_I, [p[2] for p in P]), ("E", C_E, [p[3] for p in P]),
-                  ("D", C_D, [p[4] for p in P]), ("F", C_F, F)]
-        self.grafico_barras(series, [p[0] for p in P], 50, 355, 60, ANCHO - 20)
+        series = [("I inicial", C_I, [p[2] for p in P]), ("E entradas", C_E, [p[3] for p in P]),
+                  ("D salidas", C_D, [p[4] for p in P]), ("F final", C_F, F)]
+        G.barras(c, 8, 44, ANCHO - 16, ALTO - 50, [corto(p[0], 18) for p in P], series,
+                 subtitulo="Cada grupo es un producto: lo que había, lo que entró, lo que salió y lo que queda",
+                 formato=fmt, eje_titulo="cantidad")
 
     def grafico_barras(self, series, nombres, ytop, ybase, x0, x1):
         c = self.c
@@ -343,8 +380,8 @@ class PasoAPaso:
         Fv, A = self.modelo["vigente"], self.modelo["A"]
         c.create_text(ANCHO / 2, 20, text="Aᵢ = 1  si  mᵢ > 0  y  Fᵢ − Xᵢ ≤ mᵢ",
                       font=(FUENTE, 15, "bold"))
-        c.create_text(ANCHO / 2, 42, text="X = lo que está vencido (no se puede usar)      m = 0: sin aviso",
-                      font=(FUENTE, 9), fill=GRIS)
+        c.create_text(ANCHO / 2, 42, text="X = lo que está vencido (no se puede usar)      m = 0: sin aviso      "
+                                           "zona rosada = de 0 al mínimo (alerta)", font=(FUENTE, 9), fill=GRIS)
         x0, ancho = 160, 250
         for i, p in enumerate(P):
             y = 68 + i * 62
@@ -355,6 +392,8 @@ class PasoAPaso:
             if X > 0:
                 c.create_text(12, y + 34, anchor="w", text=f"F = {fmt(self.modelo['F'][i])}, X = {fmt(X)}",
                               font=(FUENTE, 8), fill=GRIS)
+            if m > 0:                                # zona de alerta: de 0 hasta el mínimo
+                c.create_rectangle(x0, y - 4, x0 + esc(m), y + 36, fill="#FDECEC", outline="")
             c.create_rectangle(x0, y, x0 + esc(fv), y + 32, fill=ROJO if A[i] else C_F, outline="")
             ancho_f = esc(fv)
             etiqueta = f"F−X = {fmt(fv)}" if X > 0 else f"F = {fmt(fv)}"
@@ -408,12 +447,24 @@ class PasoAPaso:
             c.create_text(x1 + 50, y + 26, anchor="w", font=(FUENTE, 9, "bold"), fill=col,
                           text=("⚠ VENCIDO" if v["dias"] < 0 else "⚠ POR VENCER") if v["alerta"] else "✔ vigente")
         fin = 80 + len(V) * 56
+        c.create_rectangle(esc(dmin), 62, esc(k), fin, fill="#FDECEC", outline="")      # zona de alerta
+        for i, v in enumerate(V):                                                     # barras encima de la zona
+            y = 80 + i * 56
+            a, b = sorted((esc(0), esc(v["dias"])))
+            c.create_rectangle(a, y + 4, max(b, a + 3), y + 30, fill=ROJO if v["alerta"] else VERDE, outline="")
+        marcas, _b, _a = G.escala_bonita(dmin, dmax, 6)
+        for mk in marcas:
+            if dmin <= mk <= dmax:
+                c.create_line(esc(mk), fin, esc(mk), fin + 4, fill=GRIS)
+                c.create_text(esc(mk), fin + 6, anchor="n", text=f"{mk:g}", font=(FUENTE, 7), fill=GRIS)
+        c.create_line(esc(dmin), fin, esc(dmax), fin, fill=GRIS)
+        c.create_text(esc(dmax), fin + 20, anchor="e", text="días desde hoy", font=(FUENTE, 7), fill=GRIS)
         c.create_line(esc(0), 62, esc(0), fin, fill=NEGRO, width=2)
         c.create_text(esc(0), 54, text="hoy (t)", font=(FUENTE, 9, "bold"))
         c.create_line(esc(k), 62, esc(k), fin, fill=C_D, width=2, dash=(5, 3))
         c.create_text(esc(k), 54, text=f"k = {k}", font=(FUENTE, 9, "bold"), fill=C_D)
-        c.create_text(esc(k) + 10, fin + 10, anchor="w", font=(FUENTE, 9), fill=GRIS,
-                      text="a la izquierda de k: faltan k días o menos → alerta")
+        c.create_text(12, fin + 20, anchor="w", font=(FUENTE, 8), fill=ROJO,
+                      text="zona rosada (a la izquierda de k): faltan k días o menos → alerta")
 
     def p_conclusion(self):
         c, m, d = self.c, self.modelo, self.datos
