@@ -93,7 +93,7 @@ Para instalar y ejecutar el proyecto se necesitan las siguientes herramientas y 
 | Motor de base de datos | MariaDB |
 | Entorno de ejecución | XAMPP |
 | Administrador | phpMyAdmin |
-| Número de tablas | 22: 17 del inventario y 5 de la parte contable (más la vista V_Mascota) |
+| Número de tablas | 22: 17 del inventario y 5 de la parte contable |
 | Código en cada tabla | Todas las tablas tienen la columna `codigo` (por ejemplo PRD-0001, MAS-0001), que el sistema genera automáticamente |
 
 ## 2.2. Tablas del sistema
