@@ -117,8 +117,6 @@
 ## **TRABAJO COLABORATIVO — 03/12/2026**
 
 ### **Parte contable básica**
-- 5 tablas nuevas en el script principal: Costo_Especie, Accesorio, Venta, Ingreso y Gasto (22 tablas en total)
-- Triggers de Venta: completan el precio y el costo, no dejan vender más del stock y lo descuentan (al borrar una venta, el stock vuelve)
 - Botón «PARTE CONTABLE» al pie del inicio (las columnas de Inventario, Mascotas, Donaciones y Listas quedan igual)
 - Registros: ventas de accesorios, ingresos, gastos, accesorios y costo diario por especie
 
@@ -126,7 +124,6 @@
 - Gasto por mascota: lo gastado en cada una desde que entró hasta que salió (días × costo de un día de su especie) y ficha de cada mascota
 - Ventas, ingresos y gastos: lo vendido, lo ganado, lo gastado y el resultado de un período
 - Reporte del inventario: existencias, productos con stock bajo y lotes por vencer
-- Gráficas de barras, dona y líneas en los reportes y en el Resumen general; gráficas del «Cálculo de las alertas» con escala y zonas de alerta
 - En Mascotas se ven los días en el albergue y el gasto de cada una
 
 ### **Descarga en PDF y Excel**
@@ -136,6 +133,5 @@
 - Dependencias nuevas: reportlab y openpyxl (tkcalendar se agregó a requirements.txt)
 
 ### **Datos de prueba**
-- Archivo Base_de_Datos/datos_prueba.sql con sentencias INSERT para todas las tablas menos Usuario
-- Fechas relativas a hoy para que siempre cumplan las reglas y haya alertas para revisar
+- Archivo datos_prueba.sql con sentencias INSERT
 - Script cargar_datos.py para cargarlos en una base vacía
